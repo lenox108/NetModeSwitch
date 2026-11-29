@@ -644,13 +644,19 @@ object AppFreezer {
      * one that sets it, recorded like the start's change so the end puts it back. A night unlocked
      * back to normal leaves it be. Returns the mode it should be in, null when no rule sets one.
      * [recheck]: a second look a little later, writing again only if the modem reset it.
+     * [boot]: after a reboot every SIM comes up in the modem's default, so rules that set the
+     * mode for good (no end) count too: the one that ran last. A mode set by hand after the
+     * rule ran is the user's choice and is left be.
      */
-    suspend fun onSimAdded(slot: Int, recheck: Boolean = false): NetMode? = lock.withLock {
-        val rules = Prefs.appRules.associateBy { it.id }
+    suspend fun onSimAdded(slot: Int, recheck: Boolean = false, boot: Boolean = false): NetMode? = lock.withLock {
         val paused = Prefs.lockPaused
-        val (rule, mode) = Prefs.openWindows.entries.sortedByDescending { it.value }
-            .mapNotNull { rules[it.key] }
-            .filter { it.enabled && it.restores && it.id !in Prefs.askedStarts && (it.netSlot == SLOT_ALL || it.netSlot == slot) }
+        val inForce = inForce(withForGood = boot)
+            .filter { (r, _) -> r.netMode != null && (r.netSlot == SLOT_ALL || r.netSlot == slot) }
+        if (boot) {
+            val newest = inForce.firstOrNull()?.second ?: return@withLock null
+            if ((Prefs.manualNetAt[slot] ?: 0L) > newest) return@withLock null
+        }
+        val (rule, mode) = inForce.map { it.first }
             .firstNotNullOfOrNull { r ->
                 val spec = r.unlockEnd?.takeIf { r.id in paused }
                 // Unlocked inside the time: the network is what the unlock block left it.
@@ -664,9 +670,59 @@ object AppFreezer {
         if (!Privileged.available()) return@withLock mode
         if (recheck && runCatching { Telephony.readMask(slot) }.getOrDefault(-1L) == Profile.maskFor(mode, slot)) return@withLock mode
         acted()
-        val why = rule.logPrefix + if (recheck) "SIM ${slot + 1} сбросила режим" else "включена SIM ${slot + 1}"
+        val why = rule.logPrefix + when {
+            boot -> "после перезагрузки SIM ${slot + 1} не в режиме правила"
+            recheck -> "SIM ${slot + 1} сбросила режим"
+            else -> "включена SIM ${slot + 1}"
+        }
         sideActions(rule.copy(netMode = mode), why, only = setOf(FrozenApp.NET + slot))
         mode
+    }
+
+    /**
+     * Rules whose start is in force, newest first, with when it began: open windows, and with
+     * [withForGood] rules with no end, whose mark in appHandled stays while their start holds.
+     * A start still waiting for its answer in the notification has done nothing yet.
+     */
+    private fun inForce(withForGood: Boolean): List<Pair<AppRule, Long>> {
+        val rules = Prefs.appRules.associateBy { it.id }
+        val asked = Prefs.askedStarts
+        val windows = Prefs.openWindows.entries.mapNotNull { (id, at) -> rules[id]?.takeIf { it.restores }?.let { it to at } }
+        val forGood = if (!withForGood) emptyList() else Prefs.appHandled.entries
+            .mapNotNull { (id, at) -> rules[id]?.takeIf { !it.restores && at > 0L }?.let { it to at } }
+        return (windows + forGood).filter { (r, _) -> r.enabled && r.hasActions && r.id !in asked }
+            .sortedByDescending { it.second }
+    }
+
+    /**
+     * After a reboot the hotspot is always off and a VPN may not come back on its own. The
+     * newest rule in force that sets each of them gets it back, only where it differs now —
+     * a hotspot already up is not restarted, a VPN of the rule (main or backup) is left be.
+     * A night unlocked back to normal is left as the unlock left it.
+     */
+    suspend fun reassertAfterBoot() = lock.withLock {
+        if (!Privileged.available()) return@withLock
+        val paused = Prefs.lockPaused
+        val rules = inForce(withForGood = true).map { it.first }.filter { it.id !in paused }
+        rules.firstOrNull { it.hotspot != null }?.let { r ->
+            val want = r.hotspot == Toggle.ON
+            if (runCatching { HotspotControl.isOn() }.rethrowCancel().getOrDefault(want) != want) {
+                acted()
+                sideActions(r, r.logPrefix + "после перезагрузки точка доступа не как в правиле",
+                    only = setOf(FrozenApp.HOTSPOT, FrozenApp.TETHER_MODE, FrozenApp.HOTSPOT_RADIO))
+            }
+        }
+        rules.firstOrNull { it.vpn != null }?.let { r ->
+            val owner = runCatching { VpnControl.owner() }.rethrowCancel().getOrNull()
+            val off = when (r.vpn) {
+                Toggle.ON -> r.vpnApp != null && owner != r.vpnApp && (r.vpnFallback == null || owner != r.vpnFallback)
+                else -> owner != null && (r.vpnOffApp == null || owner == r.vpnOffApp)
+            }
+            if (off) {
+                acted()
+                sideActions(r, r.logPrefix + "после перезагрузки VPN не как в правиле", only = setOf(FrozenApp.SYSVPN))
+            }
+        }
     }
 
     fun hasDataRules(): Boolean = Prefs.appRules.any { it.enabled && it.hasActions && it.trigger == Trigger.MOBILE_DATA }

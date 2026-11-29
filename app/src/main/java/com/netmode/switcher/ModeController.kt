@@ -46,6 +46,9 @@ object ModeController {
                 error("SIM ${slot + 1}: просили ${target.label}, радио сообщает ${Raf.describe(back)}")
             }
             remember(slot, actual)
+            if (source == Source.MANUAL || source == Source.TILE) {
+                Prefs.manualNetAt = Prefs.manualNetAt + (slot to System.currentTimeMillis())
+            }
             Log.i(TAG, "slot $slot applied ${target.label} (source=$source)")
             NetModeTiles.refresh()
             actual

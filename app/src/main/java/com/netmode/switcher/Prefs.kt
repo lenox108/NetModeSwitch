@@ -138,6 +138,20 @@ object Prefs {
      * Rule id → when its window opened. A window is closed exactly once, and closing is what
      * applies the rule's end: put back, or its own end state.
      */
+    /**
+     * SIM slot → when its network mode was last set by hand (app screen, tile, widget). After a
+     * reboot a rule's mode is put back only if it ran later than that.
+     */
+    var manualNetAt: Map<Int, Long>
+        get() = runCatching {
+            val o = org.json.JSONObject(sp.getString("manual_net_at", "{}")!!)
+            o.keys().asSequence().associate { it.toInt() to o.getLong(it) }
+        }.getOrDefault(emptyMap())
+        set(value) = sp.edit().putString(
+            "manual_net_at",
+            org.json.JSONObject().apply { value.forEach { (k, v) -> put(k.toString(), v) } }.toString(),
+        ).apply()
+
     var openWindows: Map<Long, Long>
         get() = runCatching {
             val o = org.json.JSONObject(sp.getString("open_windows", "{}")!!)

@@ -115,6 +115,8 @@ class BootReceiver : BroadcastReceiver() {
             // Connections a window depended on may be gone after a reboot, with no event to
             // say so. Checked once the car and the home network have had time to reconnect.
             if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+                // The modem puts its default network mode back once the SIM loads.
+                BootNet.start()
                 kotlinx.coroutines.delay(90_000)
                 runCatching { AppFreezer.afterBoot() }
                 runCatching { WifiRules.recheck() }

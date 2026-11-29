@@ -99,5 +99,6 @@ object AccessWait {
         runCatching { ConditionWatch.evaluateNow() }
         runCatching { Freezer.sync(boot = afterBoot) }
         AlarmScheduler.rearm()
+        if (afterBoot) BootNet.start()
     }
 }
