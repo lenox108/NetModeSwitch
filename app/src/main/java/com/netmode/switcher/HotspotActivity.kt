@@ -547,7 +547,7 @@ class HotspotActivity : AppCompatActivity() {
         ui.checkTweaks.isEnabled = false
         lifecycleScope.launch {
             val report = withContext(Dispatchers.IO) {
-                runCatching { NetworkTweaks.diagnose() }.getOrElse { TtlReport("Проверка не завершилась: ${it.message}", false, null) }
+                runCatching { NetworkTweaks.diagnose() }.getOrElse { TtlReport("Проверка не завершилась: ${it.message}", false) }
             }
             ui.checkTweaks.isEnabled = true
             if (isDestroyed) return@launch
@@ -559,16 +559,6 @@ class HotspotActivity : AppCompatActivity() {
                     getSystemService(android.content.ClipboardManager::class.java)
                         .setPrimaryClip(android.content.ClipData.newPlainText("TTL", report.text))
                 }
-            report.loadable?.let { path ->
-                dialog.setNegativeButton(R.string.tether_ttl_load_module) { _, _ ->
-                    lifecycleScope.launch {
-                        val line = withContext(Dispatchers.IO) { NetworkTweaks.loadModule(path) }
-                        Prefs.log("TTL: $line ($path)")
-                        Toast.makeText(this@HotspotActivity, line, Toast.LENGTH_LONG).show()
-                        applyTweaks()
-                    }
-                }
-            }
             dialog.show()
         }
     }

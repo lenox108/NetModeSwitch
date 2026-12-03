@@ -4,7 +4,7 @@ package com.netmode.switcher
  * Why TTL can or cannot be fixed on this phone, read-only: kernel version and config, the
  * targets the kernel has registered, a module file on disk, and whether iptables knows TTL.
  */
-internal data class TtlReport(val text: String, val ok: Boolean, val loadable: String?)
+internal data class TtlReport(val text: String, val ok: Boolean)
 
 internal object TtlDiagnosis {
     private val modulePath = Regex("^/[A-Za-z0-9_./-]+\\.ko$")
@@ -45,7 +45,6 @@ fi
         // "ttl hl hits4 hits6" of our own module, when it is loaded.
         val nms = tag("NMS")?.split(' ')?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 4 }
         val ok = probeOk == true || t4 || nms != null
-        val loadable = if (!ok && !loaded) modules.firstOrNull() else null
 
         val facts = buildList {
             add("Ядро: ${kernel.ifBlank { "неизвестно" }}")
@@ -69,7 +68,6 @@ fi
             nms != null && probeOk != true -> "Итог: TTL меняет модуль nms_ttl. Включи «Фиксировать TTL» и маршрут «Напрямую»; " +
                 "счётчик пакетов растёт, когда устройства на раздаче выходят в интернет."
             ok && probeOk != false -> "Итог: ядро умеет менять TTL — фиксация должна работать."
-            loadable != null -> "Итог: модуль есть на телефоне, но не загружен. Нажми «Загрузить модуль» — после перезагрузки телефона загрузка нужна снова."
             t4 && probeOk == false && !user -> "Итог: ядро умеет, но iptables этой прошивки не знает TTL. Приложение это обойти не может."
             else -> "Итог: ядро телефона не умеет менять TTL, и приложение это не исправит. Варианты:\n" +
                 "• Раздавать через VPN или Proxy — трафик выходит от телефона, TTL не выдаёт раздачу.\n" +
@@ -79,11 +77,6 @@ fi
                 "   Linux: sudo sysctl -w net.ipv4.ip_default_ttl=65\n" +
                 "• Ядро с CONFIG_NETFILTER_XT_TARGET_HL (кастомное ядро или модуль KernelSU под ваше ядро $kernel)."
         }
-        return TtlReport((facts + "" + verdict).joinToString("\n"), ok, loadable)
-    }
-
-    fun loadScript(path: String): String {
-        require(modulePath.matches(path))
-        return "insmod ${NetworkScripts.quote(path)} 2>&1; echo \"@RC $?\""
+        return TtlReport((facts + "" + verdict).joinToString("\n"), ok)
     }
 }

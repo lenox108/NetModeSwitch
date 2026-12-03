@@ -300,7 +300,6 @@
     <string name="tether_ttl_invalid">Введи целое число от 1 до 255</string>
     <string name="tether_ttl_offload_hint">Пока включено, ускорение раздачи отключено. Если точка уже работает — перезапусти её.</string>
     <string name="tether_tweaks_check">Проверить TTL</string>
-    <string name="tether_ttl_load_module">Загрузить модуль</string>
     <string name="copy">Копировать</string>
     <string name="tether_tweaks_off">Фиксация TTL выключена</string>
     <string name="ap_tile_proxy">Раздача · Proxy</string>

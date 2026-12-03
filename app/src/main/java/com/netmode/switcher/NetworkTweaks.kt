@@ -277,18 +277,9 @@ object NetworkTweaks {
 
     /** Full read-only report for "Проверить TTL", whatever the switch and route. */
     internal suspend fun diagnose(): TtlReport = lock.withLock {
-        if (Privileged.choose() != Backend.ROOT) return@withLock TtlReport("Нужен root", false, null)
+        if (Privileged.choose() != Backend.ROOT) return@withLock TtlReport("Нужен root", false)
         support = null
         val probe = runCatching { ttlSupported() }.getOrNull()
         TtlDiagnosis.parse(run(TtlDiagnosis.SCRIPT), probe)
-    }
-
-    /** Explicit user action: load a module file found by [diagnose]. Returns a line for the screen. */
-    suspend fun loadModule(path: String): String = lock.withLock {
-        val out = run(TtlDiagnosis.loadScript(path))
-        support = null
-        val rc = out.lineSequence().firstOrNull { it.startsWith("@RC ") }?.removePrefix("@RC ")?.trim()
-        if (rc == "0") "Модуль загружен" else "Модуль не загрузился: " +
-            out.lineSequence().filterNot { it.startsWith("@") }.joinToString(" ").take(200).ifBlank { "код $rc" }
     }
 }
