@@ -11,6 +11,35 @@ internal object NetworkScripts {
 
     fun clearTtl(): String = clearMangle("iptables", "NMS_TTL", "@TTL_CLEARED")
 
+    /** Parameters of the nms_ttl kernel module (tools/nms_ttl), present only when it is loaded. */
+    const val NMS_PARAMS = "/sys/module/nms_ttl/parameters"
+
+    /** Turns the module's rewriting off; a no-op without the module. */
+    fun moduleOff(): String =
+        "( if [ -w $NMS_PARAMS/ttl ]; then echo 0 > $NMS_PARAMS/ttl; echo 0 > $NMS_PARAMS/hl; fi; echo @NMS_MOD_OFF )"
+
+    /** Exact interface names as the module's prefixes; values read back before reporting success. */
+    fun moduleTtl(downstreams: List<String>, upstreams: List<String>, ttl: Int, hl: Int): String {
+        require(downstreams.isNotEmpty() && downstreams.all(::validInterface))
+        require(upstreams.isNotEmpty() && upstreams.all(::validInterface))
+        require(ttl in 1..255 && hl in 1..255)
+        val down = downstreams.distinct().joinToString(",")
+        val up = upstreams.distinct().joinToString(",")
+        require(down.length < 128 && up.length < 128)
+        return """
+            (
+              set -e
+              [ -w $NMS_PARAMS/ttl ]
+              echo $down > $NMS_PARAMS/in_prefixes
+              echo $up > $NMS_PARAMS/out_prefixes
+              echo $ttl > $NMS_PARAMS/ttl
+              echo $hl > $NMS_PARAMS/hl
+              [ "${'$'}(cat $NMS_PARAMS/ttl)" = $ttl ] && [ "${'$'}(cat $NMS_PARAMS/hl)" = $hl ]
+              echo @NMS_MOD_OK
+            )
+        """.trimIndent()
+    }
+
     /** The same for IPv6: the hop limit is IPv6's TTL, and a tethered client's gives it away too. */
     fun clearHl(): String = clearMangle("ip6tables", "NMS_HL", "@HL_CLEARED")
 

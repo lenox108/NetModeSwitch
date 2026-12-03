@@ -22,8 +22,11 @@ object NetworkTweaks {
     /** The old separate IPv6 switch only leaves rules behind to remove, kept on record in [Prefs.networkTweaksState]. */
     fun needed(): Boolean = Prefs.tetherTtlEnabled || Prefs.networkTweaksState != null
 
+    /** libsu drops stderr by default: without the redirect every iptables error read as "nothing". */
+    private suspend fun run(script: String): String = Root.exec("{\n$script\n} 2>&1", 30_000)
+
     private suspend fun checked(script: String, marker: String): String {
-        val out = Root.exec(script, 30_000)
+        val out = run(script)
         check(out.lineSequence().any { it.trim() == marker }) {
             out.lineSequence().filterNot { it.startsWith("@") }.joinToString(" ").take(240)
                 .ifBlank { "команда не выполнилась" }
@@ -31,12 +34,42 @@ object NetworkTweaks {
         return out
     }
 
-    private fun ttlFailure(e: Exception): String {
-        val message = e.message.orEmpty()
-        return if (message.contains("TTL", ignoreCase = true) &&
-            listOf("not supported", "unavailable", "Couldn't load", "No chain/target/match").any { message.contains(it, ignoreCase = true) }) {
-            "ядро не поддерживает изменение TTL. Нужна поддержка TTL / xt_HL в ядре; можно использовать раздачу через VPN / Proxy"
-        } else message
+    private const val NO_KERNEL = "ядро телефона не умеет менять TTL (нет модуля xt_TTL / xt_HL). " +
+        "Раздавай через VPN или Proxy — там TTL не выдаёт раздачу"
+
+    /** What iptables prints when the TTL/HL target is missing from the kernel or from iptables. */
+    internal fun unsupported(text: String): Boolean =
+        listOf("Couldn't load target", "No chain/target/match", "not supported", "Unknown target", "unknown option")
+            .any { text.contains(it, ignoreCase = true) }
+
+    private fun ttlFailure(e: Exception): String =
+        if (unsupported(e.message.orEmpty())) NO_KERNEL else e.message.orEmpty()
+
+    /**
+     * Kernel support for the TTL target, probed once per boot: the kernel cannot gain the module
+     * while running, and retrying a missing one every minute only produced a stream of errors.
+     */
+    private data class Support(val boot: String, val ttl: Boolean)
+    @Volatile private var support: Support? = null
+
+    private suspend fun moduleLoaded(): Boolean =
+        Root.exec("[ -w ${NetworkScripts.NMS_PARAMS}/ttl ] && echo @NMS_MOD").contains("@NMS_MOD")
+
+    /** Forget the probe, so the next [apply] asks the kernel again ("Проверить TTL"). */
+    fun recheck() { support = null }
+
+    /** Null when the probe could not tell (iptables busy, shell died): asked again next time. */
+    private suspend fun ttlSupported(): Boolean? {
+        val boot = Root.exec("cat /proc/sys/kernel/random/boot_id").trim()
+        support?.takeIf { it.boot == boot }?.let { return it.ttl }
+        val out = run(NetworkScripts.probeTtl())
+        val result = when {
+            out.lineSequence().any { it.trim() == "@TTL_SUPPORTED" } -> true
+            unsupported(out) -> false
+            else -> null
+        }
+        if (result != null && boot.isNotEmpty()) support = Support(boot, result)
+        return result
     }
 
     suspend fun apply(): String = lock.withLock {
@@ -53,10 +86,16 @@ object NetworkTweaks {
         }
 
         // Offload may skip netfilter entirely, including the tethered clients' IPv6 firewall.
-        val ttl = Prefs.tetherTtlEnabled && Prefs.tetherMode == TetherMode.DIRECT
+        val wanted = Prefs.tetherTtlEnabled && Prefs.tetherMode == TetherMode.DIRECT
+        // Without the kernel module there is nothing to fix: keep offload (speed) and no rules.
+        val kernel = if (wanted) runCatching { ttlSupported() }.getOrNull() else null
+        // Our own kernel module (tools/nms_ttl) stands in where iptables has no TTL target.
+        val module = wanted && kernel == false && runCatching { moduleLoaded() }.getOrDefault(false)
+        val ttl = wanted && kernel != false
+        if (wanted && kernel == false && !module) lines += "TTL: $NO_KERNEL"
         var offloadReady = false
         attempt("Ускорение раздачи") {
-            if (ttl) {
+            if (ttl || module) {
                 if (!saved.has("offload")) {
                     val out = Root.exec("echo @HW \$(settings get global tether_offload_disabled)\necho @BPF \$(device_config get connectivity override_tether_enable_bpf_offload)")
                     fun value(tag: String) = out.lineSequence().firstOrNull { it.startsWith("$tag ") }
@@ -95,23 +134,39 @@ object NetworkTweaks {
         // What the IPv6 step needs from the TTL one: where the rules went, and with what value.
         var placed: Triple<String, List<String>, Int>? = null
         attempt("TTL") {
-            if (!ttl) {
+            if (!module) checked(NetworkScripts.moduleOff(), "@NMS_MOD_OFF")
+            if (module) {
                 checked(NetworkScripts.clearTtl(), "@TTL_CLEARED")
                 saved.remove("ttl")
                 save()
-                if (Prefs.tetherTtlEnabled) lines += "TTL: пауза — выбран VPN / Proxy"
+                val ap = TetherRoute.apInterface()
+                val upstreams = cellularInterfaces()
+                if (ap == null || upstreams.isEmpty()) {
+                    checked(NetworkScripts.moduleOff(), "@NMS_MOD_OFF")
+                    lines += if (ap == null) "TTL: включится вместе с точкой доступа (модуль nms_ttl)" else "TTL: ожидание мобильной сети"
+                } else {
+                    val v4 = Prefs.tetherTtlValue.takeIf { it != 0 } ?: Root.exec("cat /proc/sys/net/ipv4/ip_default_ttl")
+                        .trim().toIntOrNull()?.takeIf { it in 1..255 } ?: error("не удалось определить TTL телефона")
+                    val v6 = Prefs.tetherTtlValue.takeIf { it != 0 } ?: Root.exec("cat /proc/sys/net/ipv6/conf/default/hop_limit")
+                        .trim().toIntOrNull()?.takeIf { it in 1..255 } ?: v4
+                    val downstreams = TetherRoute.tetherInterfaces().ifEmpty { listOf(ap) }
+                    checked(NetworkScripts.moduleTtl(downstreams, upstreams, v4, v6), "@NMS_MOD_OK")
+                    lines += "TTL: $v4 · IPv6 Hop Limit $v6 · модуль ядра nms_ttl"
+                    if (!offloadReady) lines += "TTL: ускорение раздачи не отключилось — часть трафика может пройти без TTL. Перезапусти точку доступа"
+                }
+            } else if (!ttl) {
+                checked(NetworkScripts.clearTtl(), "@TTL_CLEARED")
+                saved.remove("ttl")
+                save()
+                if (Prefs.tetherTtlEnabled && Prefs.tetherMode != TetherMode.DIRECT) lines += "TTL: пауза — выбран VPN / Proxy"
             } else {
                 val ap = TetherRoute.apInterface()
                 val upstreams = cellularInterfaces()
-                if (ap == null || upstreams.isEmpty() || !offloadReady) {
+                if (ap == null || upstreams.isEmpty()) {
                     checked(NetworkScripts.clearTtl(), "@TTL_CLEARED")
                     saved.remove("ttl")
                     save()
-                    lines += when {
-                        !offloadReady -> "TTL: не применён — ускорение раздачи не отключилось"
-                        ap == null -> "TTL: включится вместе с точкой доступа"
-                        else -> "TTL: ожидание мобильной сети"
-                    }
+                    lines += if (ap == null) "TTL: включится вместе с точкой доступа" else "TTL: ожидание мобильной сети"
                 } else {
                     val value = Prefs.tetherTtlValue.takeIf { it != 0 } ?: Root.exec("cat /proc/sys/net/ipv4/ip_default_ttl")
                         .trim().toIntOrNull()?.takeIf { it in 1..255 } ?: error("не удалось определить TTL телефона")
@@ -121,9 +176,14 @@ object NetworkTweaks {
                         checked(NetworkScripts.ttl(ap, upstreams, value), "@TTL_OK")
                     } catch (e: Exception) {
                         Root.exec(NetworkScripts.clearTtl())
+                        saved.remove("ttl")
+                        save()
+                        if (unsupported(e.message.orEmpty())) support = Support(Root.exec("cat /proc/sys/kernel/random/boot_id").trim(), false)
                         throw IllegalStateException(ttlFailure(e), e)
                     }
                     lines += "TTL: $value · правила установлены"
+                    // Rules without offload off still catch what passes netfilter: better than none.
+                    if (!offloadReady) lines += "TTL: ускорение раздачи не отключилось — часть трафика может пройти без TTL. Перезапусти точку доступа"
                     placed = Triple(ap, upstreams, value)
                 }
             }
@@ -158,7 +218,10 @@ object NetworkTweaks {
                 lines += "IPv6: ядро не умеет менять Hop Limit — IPv6 у устройств на раздаче заблокирован, иначе по нему видна раздача"
             }
         }
-        status = lines.joinToString("\n")
+        val next = lines.joinToString("\n")
+        // Every network event and the minute check land here: log a change, not a repeat.
+        if (next != status && next.isNotBlank()) Prefs.log("TTL / IPv6: " + next.replace("\n", "; "))
+        status = next
         status
     }
 
@@ -183,15 +246,12 @@ object NetworkTweaks {
         buildList {
             if (status.isNotBlank()) add(status)
             if (Prefs.tetherTtlEnabled && Prefs.tetherMode == TetherMode.DIRECT) {
-                try {
-                    checked(NetworkScripts.probeTtl(), "@TTL_SUPPORTED")
-                    add("Проверка TTL: ядро поддерживает изменение")
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    add("Проверка TTL: ${ttlFailure(e)}")
+                when (runCatching { ttlSupported() }.getOrNull()) {
+                    true -> add("Проверка TTL: ядро поддерживает изменение")
+                    false -> { add("Проверка TTL: $NO_KERNEL"); return@buildList }
+                    null -> add("Проверка TTL: не удалось проверить, попробуй ещё раз")
                 }
-                val out = Root.exec("iptables -w 5 -t mangle -L NMS_TTL -nvx 2>/dev/null")
+                val out = run("iptables -w 5 -t mangle -L NMS_TTL -nvx 2>/dev/null")
                 val packets = Regex("(?m)^\\s*(\\d+)\\s+\\d+\\s+TTL\\b").findAll(out)
                     .sumOf { it.groupValues[1].toLongOrNull() ?: 0 }
                 add(if (packets > 0) "Через правило TTL прошло пакетов: $packets"
@@ -213,5 +273,22 @@ object NetworkTweaks {
                 }
             }
         }.joinToString("\n\n").ifBlank { "Фиксация TTL выключена" }
+    }
+
+    /** Full read-only report for "Проверить TTL", whatever the switch and route. */
+    internal suspend fun diagnose(): TtlReport = lock.withLock {
+        if (Privileged.choose() != Backend.ROOT) return@withLock TtlReport("Нужен root", false, null)
+        support = null
+        val probe = runCatching { ttlSupported() }.getOrNull()
+        TtlDiagnosis.parse(run(TtlDiagnosis.SCRIPT), probe)
+    }
+
+    /** Explicit user action: load a module file found by [diagnose]. Returns a line for the screen. */
+    suspend fun loadModule(path: String): String = lock.withLock {
+        val out = run(TtlDiagnosis.loadScript(path))
+        support = null
+        val rc = out.lineSequence().firstOrNull { it.startsWith("@RC ") }?.removePrefix("@RC ")?.trim()
+        if (rc == "0") "Модуль загружен" else "Модуль не загрузился: " +
+            out.lineSequence().filterNot { it.startsWith("@") }.joinToString(" ").take(200).ifBlank { "код $rc" }
     }
 }

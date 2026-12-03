@@ -1,0 +1,6 @@
+id=nms_ttl
+name=NMS TTL
+version=1.0
+versionCode=1
+author=NetModeSwitch
+description=TTL и IPv6 Hop Limit для раздачи без xt_TTL в ядре. Включается в NetModeSwitch: Точка доступа → TTL.
