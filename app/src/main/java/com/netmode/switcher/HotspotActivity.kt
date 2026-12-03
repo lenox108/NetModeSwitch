@@ -25,7 +25,6 @@ class HotspotActivity : AppCompatActivity() {
     private var timeoutValues = listOf(0L, 1, 3, 5, 10, 15, 30, 60)
     private var savedChannel = 0
     private lateinit var bands: HotspotBandButtons
-    private var bandEdited = false
     private var saveBusy = false
 
     /** The form as last loaded or saved: "save" only shows when it has something to save. */
@@ -43,6 +42,7 @@ class HotspotActivity : AppCompatActivity() {
             fillChannels(selectedChannel)
             showBandHint()
             paintTweakControls(Privileged.choose() == Backend.ROOT)
+            paintPower()
             panel.refresh()
         }
     }
@@ -63,10 +63,11 @@ class HotspotActivity : AppCompatActivity() {
         }
         ui.save.setOnClickListener { save() }
         bands = HotspotBandButtons(ui)
-        bands.bind("keep", Prefs.hotspotAvailableBands)
+        val avail = Prefs.hotspotAvailableBands
+        bands.bind(Prefs.hotspotPickBand?.takeIf { it in avail } ?: listOf("2", "5").firstOrNull { it in avail } ?: "keep", avail)
         bands.setEnabled(false)
-        bands.onChange = { bandEdited = true; fillChannels(0); showBandHint(); paintSave() }
-        panel = HotspotPanel(this, ui)
+        bands.onChange = { fillChannels(Prefs.hotspotPickChannel(band())); rememberPick(); showBandHint(); paintPower() }
+        panel = HotspotPanel(this, ui) { on -> powerOn = on; paintPower() }
         panel.start()
         ui.autoOff.setOnCheckedChangeListener { _, on ->
             ui.timeoutRow.visibility = if (on) View.VISIBLE else View.GONE
@@ -76,7 +77,7 @@ class HotspotActivity : AppCompatActivity() {
             ui.passLayout.visibility = if (secValues[it] == "open") View.GONE else View.VISIBLE
             paintSave()
         }
-        ui.channel.onChange = { paintSave() }
+        ui.channel.onChange = { rememberPick(); paintPower() }
         ui.clients.onChange = { paintSave() }
         ui.timeout.onChange = { paintSave() }
         listOf(ui.hidden, ui.ax, ui.randomMac).forEach { it.setOnCheckedChangeListener { _, _ -> paintSave() } }
@@ -91,9 +92,17 @@ class HotspotActivity : AppCompatActivity() {
         ui.save.visibility = View.GONE
         setupTether()
         setupTweaks()
-        ui.startProxy.setOnClickListener { quick(TetherMode.PROXY) }
-        ui.startVpn.setOnClickListener { quick(TetherMode.VPN) }
-        ui.stopHotspot.setOnClickListener { performHotspotAction { HotspotControl.stop() } }
+        ui.powerButton.setOnClickListener {
+            // The tag holds the last painted state: the button does what its label says.
+            val route = selectedRoute()
+            val radio = radioTarget()
+            when {
+                ui.powerButton.tag == true && !radioDirty() -> performHotspotAction { HotspotControl.stop(keepRoute = true) }
+                // Band and channel are saved to Android first, so the shade starts the same.
+                radio != null -> performHotspotAction(reloadRadio = true) { HotspotControl.startRadio(radio.first, radio.second, route) }
+                else -> performHotspotAction { HotspotControl.start(route) }
+            }
+        }
         ui.toolbar.menu.add(R.string.ap_add_tiles).setOnMenuItemClickListener { addTiles(); true }
         paintQuick()
         load()
@@ -126,10 +135,12 @@ class HotspotActivity : AppCompatActivity() {
             if (s.sec !in secValues) { secValues = secValues + s.sec; secLabels += s.sec.uppercase() }
             ui.security.setItems(secLabels, secValues.indexOf(s.sec))
             ui.passLayout.visibility = if (s.sec == "open") View.GONE else View.VISIBLE
-            bands.bind(ApRadio.key(s.radio), Prefs.hotspotAvailableBands)
+            // The last pick on this screen wins over Android's radio, which a shade tile may have changed.
+            val pick = Prefs.hotspotPickBand?.takeIf { it in Prefs.hotspotAvailableBands }
+            bands.bind(pick ?: ApRadio.key(s.radio), Prefs.hotspotAvailableBands)
             showBandHint()
             savedChannel = s.channel
-            fillChannels(s.channel)
+            fillChannels(if (pick != null && pick == band()) Prefs.hotspotPickChannel(pick) else s.channel)
             clientValues = (clientValues.filter { it <= caps.max } + s.clients).distinct().sorted()
             ui.clients.setItems(clientValues.map { if (it == 0) getString(R.string.ap_no_limit) else it.toString() },
                 clientValues.indexOf(s.clients).coerceAtLeast(0))
@@ -145,12 +156,16 @@ class HotspotActivity : AppCompatActivity() {
             paintTweakControls(Privileged.choose() == Backend.ROOT)
             savedForm = form()
             paintSave()
+            paintPower()
             showStatus()
+            // A pick from an earlier visit may not be in Android yet (e.g. made while it was on).
+            if (pick != null) pushPick()
         }
     }
 
+    /** Band and channel are not here: they are applied by the power button, not by "save". */
     private fun form(): String = listOf(
-        ui.ssid.text, ui.pass.text, ui.security.selectedItemPosition, band(), ui.channel.selectedItemPosition,
+        ui.ssid.text, ui.pass.text, ui.security.selectedItemPosition,
         ui.clients.selectedItemPosition, ui.autoOff.isChecked, ui.timeout.selectedItemPosition,
         ui.hidden.isChecked, ui.ax.isChecked, ui.randomMac.isChecked,
     ).joinToString("\u0000")
@@ -166,6 +181,28 @@ class HotspotActivity : AppCompatActivity() {
     }
 
     private fun band(): String = bands.selectedKey
+
+    private fun rememberPick() {
+        if (band() == "keep") return
+        Prefs.hotspotPickBand = band()
+        Prefs.setHotspotPickChannel(band(), selectedChannel())
+        pushPick()
+    }
+
+    private fun pushPick() {
+        if (band() == "keep") return
+        // While the hotspot is off, store the pick in Android too: the main card, the plain
+        // hotspot tile and the system shade then start on the same band.
+        if (powerOn == true || loaded == null || tetherBusy) return
+        val (key, channel) = band() to selectedChannel()
+        lifecycleScope.launch {
+            val saved = HotspotControl.saveRadio(key, channel) ?: return@launch
+            if (isDestroyed || band() != key) return@launch
+            loaded = saved
+            savedChannel = saved.channel
+            paintPower()
+        }
+    }
 
     private fun showBandHint() {
         ui.bandHint.text = buildList {
@@ -189,8 +226,10 @@ class HotspotActivity : AppCompatActivity() {
     private fun channels(): List<Int> {
         val list = listOf(0) + caps.channels[band()].orEmpty()
         // The saved channel stays pickable on its own band even if the list lacks it.
-        val own = savedChannel.takeIf { it != 0 && loaded?.let { s -> ApRadio.key(s.radio) } == band() && it !in list }
-        return if (own != null) list + own else list
+        val own = savedChannel.takeIf { it != 0 && loaded?.let { s -> ApRadio.key(s.radio) } == band() }
+        // The channel picked earlier on this band stays pickable too.
+        val pick = Prefs.hotspotPickChannel(band()).takeIf { it != 0 }
+        return (list + listOfNotNull(own, pick)).distinct()
     }
 
     private fun fillChannels(selected: Int) {
@@ -198,6 +237,35 @@ class HotspotActivity : AppCompatActivity() {
         ui.channel.isEnabled = band() in listOf("2", "5", "6")
         ui.channel.setItems(list.map { if (it == 0) getString(R.string.ap_auto) else it.toString() },
             list.indexOf(selected).coerceAtLeast(0))
+    }
+
+    /** Last read hotspot state for the power button; null when unknown. */
+    private var powerOn: Boolean? = null
+
+    private fun selectedChannel(): Int = channels().getOrNull(ui.channel.selectedItemPosition) ?: 0
+
+    /** Band key and channel the power button applies, or null to leave Android's radio as it is. */
+    private fun radioTarget(): Pair<String, Int>? {
+        if (loaded == null || Compat.SDK < 30 || band() == "keep") return null
+        return band() to if (band() in listOf("2", "5", "6")) selectedChannel() else 0
+    }
+
+    /** The picked band or channel differs from what the running hotspot uses. */
+    private fun radioDirty(): Boolean {
+        val s = loaded ?: return false
+        val (key, channel) = radioTarget() ?: return false
+        return key != ApRadio.key(s.radio) || (key in listOf("2", "5", "6") && channel != s.channel)
+    }
+
+    private fun paintPower() {
+        val route = if (Prefs.tetherMode == TetherMode.DIRECT) getString(R.string.ap_route_direct) else TetherRoute.label(Prefs.tetherMode)
+        val radio = radioTarget()
+        val freq = radio?.let { (key, channel) ->
+            val name = when (key) { "2" -> "2,4 ГГц"; "5" -> "5 ГГц"; "6" -> "6 ГГц"; "dual25" -> "2,4 + 5 ГГц"; else -> "Авто" }
+            if (channel != 0) "$name · кан. $channel" else name
+        }
+        val label = getString(R.string.ap_power_on_short) + " · " + listOfNotNull(route, freq).joinToString(" · ")
+        HotspotScreen.power(ui, powerOn, Prefs.tetherMode, label, radioDirty())
     }
 
     private fun save() {
@@ -214,10 +282,6 @@ class HotspotActivity : AppCompatActivity() {
             ssid = ssid,
             pass = if (sec == "open") "" else pass,
             sec = sec,
-            band = band(),
-            channel = channels()[ui.channel.selectedItemPosition],
-            radio = if (!bandEdited && channels()[ui.channel.selectedItemPosition] == base.channel) base.radio
-                else ApRadio.value(band(), channels()[ui.channel.selectedItemPosition], base.radio),
             hidden = ui.hidden.isChecked,
             clients = clientValues[ui.clients.selectedItemPosition],
             autoOff = ui.autoOff.isChecked,
@@ -232,8 +296,6 @@ class HotspotActivity : AppCompatActivity() {
             saveBusy = false
             if (error == null) {
                 loaded = runCatching { HotspotConfig.read() }.getOrNull() ?: s
-                bandEdited = false
-                savedChannel = loaded!!.channel
                 savedForm = form()
                 paintSave()
                 Prefs.log("точка доступа: сохранено — ${HotspotConfig.summary(loaded!!)}")
@@ -249,16 +311,10 @@ class HotspotActivity : AppCompatActivity() {
     private fun paintQuick() {
         lifecycleScope.launch {
             // The settings screen must remain usable while root / Shizuku is unavailable.
-            runCatching { HotspotControl.isOn() }
-            val proxyOn = HotspotControl.activeIn(TetherMode.PROXY)
-            val vpnOn = HotspotControl.activeIn(TetherMode.VPN)
-            HotspotScreen.quick(ui, when { vpnOn -> TetherMode.VPN; proxyOn -> TetherMode.PROXY
-                HotspotControl.lastOn -> TetherMode.DIRECT; else -> null })
-            // Both need root: without it they would only report that it is missing.
+            powerOn = runCatching { HotspotControl.isOn() }.getOrNull()
+            paintPower()
             val root = Privileged.choose() == Backend.ROOT
-            ui.startProxy.isEnabled = root
-            ui.startVpn.isEnabled = root
-            // Keep the switches below in step with what the buttons just did.
+            // Keep the route buttons in step with what the power button or a preset just did.
             programmatic = true
             setRouteEnabled(true)
             ui.routeGroup.check(routeIds.getValue(Prefs.tetherMode))
@@ -267,8 +323,6 @@ class HotspotActivity : AppCompatActivity() {
             paintTweakControls(root)
         }
     }
-
-    private fun quick(mode: TetherMode) = performHotspotAction { HotspotControl.toggle(mode) }
 
     private fun performHotspotAction(reloadRadio: Boolean = false, action: suspend () -> String) {
         if (tetherBusy || tweaksBusy || saveBusy) return
@@ -288,7 +342,6 @@ class HotspotActivity : AppCompatActivity() {
                     if (current != null) {
                         // Keep unsaved identity/advanced edits; only the launched band is replaced.
                         loaded = current
-                        bandEdited = false
                         savedChannel = current.channel
                         bands.bind(ApRadio.key(current.radio), Prefs.hotspotAvailableBands)
                         fillChannels(current.channel)
@@ -442,7 +495,7 @@ class HotspotActivity : AppCompatActivity() {
                 applyTweaks()
             }
         }
-        ui.checkTweaks.setOnClickListener { applyTweaks(inspect = true) }
+        ui.checkTweaks.setOnClickListener { diagnoseTtl() }
         // Also refreshes a screen opened after a network callback or a background restoration.
         applyTweaks()
     }
@@ -490,6 +543,36 @@ class HotspotActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun diagnoseTtl() {
+        ui.checkTweaks.isEnabled = false
+        lifecycleScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                runCatching { NetworkTweaks.diagnose() }.getOrElse { TtlReport("Проверка не завершилась: ${it.message}", false, null) }
+            }
+            ui.checkTweaks.isEnabled = true
+            if (isDestroyed) return@launch
+            val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this@HotspotActivity)
+                .setTitle(R.string.tether_tweaks_check)
+                .setMessage(report.text)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.copy) { _, _ ->
+                    getSystemService(android.content.ClipboardManager::class.java)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("TTL", report.text))
+                }
+            report.loadable?.let { path ->
+                dialog.setNegativeButton(R.string.tether_ttl_load_module) { _, _ ->
+                    lifecycleScope.launch {
+                        val line = withContext(Dispatchers.IO) { NetworkTweaks.loadModule(path) }
+                        Prefs.log("TTL: $line ($path)")
+                        Toast.makeText(this@HotspotActivity, line, Toast.LENGTH_LONG).show()
+                        applyTweaks()
+                    }
+                }
+            }
+            dialog.show()
+        }
+    }
+
     private fun paintTweakControls(root: Boolean) {
         val ready = root && !tweaksBusy && !tetherBusy && !saveBusy
         ui.fixTtl.isEnabled = ready
@@ -499,9 +582,9 @@ class HotspotActivity : AppCompatActivity() {
         ui.ttlRow.visibility = if (Prefs.tetherTtlEnabled) View.VISIBLE else View.GONE
         ui.tweaksOffloadHint.visibility = if (Prefs.tetherTtlEnabled) View.VISIBLE else View.GONE
         setRouteEnabled(ready)
-        ui.startVpn.isEnabled = ready
-        ui.startProxy.isEnabled = ready
-        ui.stopHotspot.isEnabled = ready
+        ui.powerButton.isEnabled = ready
+        ui.powerButton.alpha = if (ready) 1f else 0.5f
+        ui.ttlRouteHint.visibility = if (Prefs.tetherTtlEnabled && Prefs.tetherMode != TetherMode.DIRECT) View.VISIBLE else View.GONE
         presets.setEnabled(ready && loaded != null && Compat.SDK >= 30)
         ui.save.isEnabled = loaded != null && !tetherBusy && !saveBusy
         bands.setEnabled(loaded != null && !tetherBusy && !saveBusy)
@@ -516,13 +599,12 @@ class HotspotActivity : AppCompatActivity() {
         ui.tweaksStatus.setText(R.string.working)
         App.scope.launch {
             val line = runCatching {
+                if (inspect) NetworkTweaks.recheck()
                 WifiMonitor.syncAll()
                 val applied = NetworkTweaks.apply()
                 TetherWatch.sync()
                 if (inspect) NetworkTweaks.inspect() else applied
             }.getOrElse { "TTL / IPv6: ошибка ${it.message}" }
-            if (line.isNotBlank() && line != lastTweaksLine) Prefs.log(line)
-            lastTweaksLine = line
             // Re-evaluate foreground-service need after a successful restoration.
             WifiMonitor.register()
             val root = Privileged.choose() == Backend.ROOT
@@ -535,8 +617,6 @@ class HotspotActivity : AppCompatActivity() {
             }
         }
     }
-
-    private var lastTweaksLine = ""
 
     private fun setTether() {
         if (programmatic) return
@@ -565,7 +645,11 @@ class HotspotActivity : AppCompatActivity() {
             ui.tetherStatus.text = when {
                 !root -> getString(R.string.tether_need_root)
                 line != null -> line
-                else -> "Выбран маршрут: " + TetherRoute.label(Prefs.tetherMode) + ". Проверка ниже показывает его состояние."
+                else -> when (Prefs.tetherMode) {
+                    TetherMode.DIRECT -> "Интернет SIM раздаётся как есть"
+                    TetherMode.VPN -> "Устройства выходят в интернет через VPN телефона. Без VPN раздача блокируется"
+                    TetherMode.PROXY -> "Устройства выходят в интернет через Proxy. Без Proxy раздача блокируется"
+                }
             }
         }
     }

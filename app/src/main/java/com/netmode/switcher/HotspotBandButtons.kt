@@ -32,7 +32,9 @@ internal class HotspotBandButtons(private val ui: ActivityHotspotBinding) {
         setEnabled(false)
     }
 
-    fun bind(key: String, supported: Set<String>) {
+    fun bind(key: String, supportedAll: Set<String>) {
+        // Only 2.4 and 5 GHz are offered; a running 6 GHz / auto setup shows as "keep".
+        val supported = supportedAll intersect SHOWN
         available = supported
         selectedKey = key.takeIf { it in supported } ?: "keep"
         buttons.forEach { (value, button) ->
@@ -54,6 +56,8 @@ internal class HotspotBandButtons(private val ui: ActivityHotspotBinding) {
         paint()
         if (changed) onChange?.invoke()
     }
+
+    private companion object { val SHOWN = setOf("2", "5") }
 
     private fun paint() {
         painting = true

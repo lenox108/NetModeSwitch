@@ -41,8 +41,9 @@ class HotspotPresetTest {
     @Test fun corruptButtonsAreIgnoredAndRemovingAllDoesNotRestoreDefaults() {
         assertEquals(6, HotspotPreset.decode(null).size)
         assertTrue(HotspotPreset.decode("").isEmpty())
-        val preset = HotspotPreset("6", TetherMode.PROXY)
-        assertEquals(listOf(preset), HotspotPreset.decode("INVALID:2;PROXY:6;PROXY:6;VPN:invalid;VPN:2:5"))
+        val preset = HotspotPreset("5", TetherMode.PROXY)
+        // 6 GHz buttons are no longer offered: saved ones are dropped on read.
+        assertEquals(listOf(preset), HotspotPreset.decode("INVALID:2;PROXY:5;PROXY:5;PROXY:6;VPN:invalid;VPN:2:5"))
         assertEquals(listOf(preset), HotspotPreset.decode(HotspotPreset.encode(listOf(preset))))
     }
 
@@ -70,6 +71,28 @@ class HotspotPresetTest {
         assertEquals("2:149", device.settings!!.radio)
     }
 
+    @Test fun powerButtonChannelOnTheSameBandRestartsWithThatChannel() = runBlocking {
+        val device = Device()
+        HotspotPresetStart(device).launch("2", 11, TetherMode.VPN)
+        assertEquals(listOf("validate", "stop", "write", "launch:VPN"), device.events)
+        assertEquals("1:11", device.settings!!.radio)
+        assertEquals(11, device.settings!!.channel)
+    }
+
+    @Test fun powerButtonWithTheRunningBandAndChannelOnlyChangesTheRoute() = runBlocking {
+        val device = Device()
+        HotspotPresetStart(device).launch("2", 6, TetherMode.PROXY)
+        assertEquals(listOf("launch:PROXY"), device.events)
+        assertEquals("1:6", device.settings!!.radio)
+    }
+
+    @Test fun powerButtonAutoChannelOnANewBandWritesAutomatic() = runBlocking {
+        val device = Device().apply { on = false }
+        HotspotPresetStart(device).launch("5", 0, TetherMode.DIRECT)
+        assertEquals(listOf("validate", "write", "launch:DIRECT"), device.events)
+        assertEquals("2:0", device.settings!!.radio)
+    }
+
     @Test fun anIdleBridgedRadioDoesNotCauseARestart() = runBlocking {
         val device = Device().apply { settings = settings!!.copy(radio = "1:0,2:0") }
         HotspotPresetStart(device).run(HotspotPreset("dual25", TetherMode.VPN))
@@ -78,7 +101,7 @@ class HotspotPresetTest {
 
     @Test fun invalidConfigAndFailedStopLeaveTheExistingRouteAndRadioAlone() = runBlocking {
         val invalid = Device().apply { validationError = "unsupported" }
-        HotspotPresetStart(invalid).run(HotspotPreset("6", TetherMode.DIRECT))
+        HotspotPresetStart(invalid).run(HotspotPreset("5", TetherMode.DIRECT))
         assertEquals(listOf("validate"), invalid.events)
         assertTrue(invalid.on)
         val running = Device().apply { canStop = false }

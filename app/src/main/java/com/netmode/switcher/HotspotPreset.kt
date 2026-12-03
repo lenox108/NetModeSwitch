@@ -7,7 +7,7 @@ internal data class HotspotPreset(val band: String, val mode: TetherMode) {
     val title: String get() = "$bandLabel · $routeLabel"
 
     companion object {
-        val bands = listOf("2", "5", "6", "dual25")
+        val bands = listOf("2", "5", "dual25")
         val defaults = listOf(TetherMode.VPN, TetherMode.PROXY, TetherMode.DIRECT)
             .flatMap { mode -> listOf("2", "5").map { HotspotPreset(it, mode) } }
 
@@ -55,22 +55,35 @@ internal class HotspotPresetStart(private val device: Device) {
 
     suspend fun run(preset: HotspotPreset, before: (ApSettings, Boolean) -> Unit = { _, _ -> }): String {
         require(preset.band in HotspotPreset.bands)
-        val old = device.read() ?: return "Не удалось прочитать настройки Wi-Fi. Быстрый запуск отменён."
-        val changed = ApRadio.key(old.radio) != preset.band
-        val next = if (changed) old.copy(band = preset.band, channel = 0, radio = ApRadio.value(preset.band)) else old
+        return launch(preset.band, null, preset.mode, preset.bandLabel, before)
+    }
+
+    /**
+     * [band] is an [ApRadio] key; [channel] null keeps the saved channel when the band stays
+     * (a preset), otherwise it is the wanted one, 0 for automatic (the hotspot screen).
+     */
+    suspend fun launch(band: String, channel: Int?, mode: TetherMode, label: String = ApRadio.label(band),
+                       before: (ApSettings, Boolean) -> Unit = { _, _ -> }): String {
+        require(band != "keep")
+        val old = device.read() ?: return "Не удалось прочитать настройки Wi-Fi. Запуск отменён."
+        val single = band in listOf("2", "5", "6")
+        val bandChanged = ApRadio.key(old.radio) != band
+        val wantChannel = if (!single) 0 else channel ?: if (bandChanged) 0 else old.channel
+        val changed = bandChanged || (single && wantChannel != old.channel)
+        val next = if (changed) old.copy(band = band, channel = wantChannel, radio = ApRadio.value(band, wantChannel, old.radio)) else old
         if (changed) device.validate(next, old)?.let { return "Диапазон не применён: $it" }
         val on = device.isOn()
         val active = if (on) device.activeBands() else emptySet()
         // One idle AP may be shut down in bridged mode; that is not a reason to restart it.
-        val expected = if (preset.band == "dual25") setOf("2", "5") else setOf(preset.band)
+        val expected = if (band == "dual25" || band == "auto25") setOf("2", "5") else setOf(band)
         before(old, on)
         if (on && (changed || active.any { it !in expected }) && !device.stop())
             return "Точка не остановилась. Диапазон и маршрут оставлены без изменений."
         if (changed) {
             device.write(next, old)?.let { return "Не удалось сохранить диапазон: $it. Раздача не запущена." }
-            if (device.read()?.let { ApRadio.key(it.radio) } != preset.band)
+            if (device.read()?.let { ApRadio.key(it.radio) } != band)
                 return "Android не подтвердил выбранный диапазон. Раздача не запущена."
         }
-        return "${preset.bandLabel} · ${device.ensureOn(preset.mode)}"
+        return "$label · ${device.ensureOn(mode)}"
     }
 }

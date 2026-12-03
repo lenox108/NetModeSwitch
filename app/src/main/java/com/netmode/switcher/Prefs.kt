@@ -37,6 +37,19 @@ object Prefs {
         set(value) = sp.edit().putString("hotspot_presets", HotspotPreset.encode(value)).apply()
 
     /** Hardware availability stays on this phone and is not included in Backup. */
+    /**
+     * Band key and channel last picked on the hotspot screen. The screen shows them instead of
+     * Android's current radio, so a preset tile started from the shade does not overwrite them.
+     */
+    internal var hotspotPickBand: String?
+        get() = sp.getString("hotspot_pick_band", null)
+        set(value) = sp.edit().putString("hotspot_pick_band", value).apply()
+    /** Channel last picked for [band] (0 = auto); each band keeps its own. */
+    internal fun hotspotPickChannel(band: String): Int =
+        sp.getInt("hotspot_pick_channel_$band", if (band == hotspotPickBand) sp.getInt("hotspot_pick_channel", 0) else 0)
+    internal fun setHotspotPickChannel(band: String, channel: Int) =
+        sp.edit().putInt("hotspot_pick_channel_$band", channel).apply()
+
     internal var hotspotAvailableBands: Set<String>
         get() = if (Compat.SDK < 30) emptySet() else sp.getStringSet("hotspot_available_bands", setOf("2", "5", "auto25"))!!.toSet()
         set(value) = sp.edit().putStringSet("hotspot_available_bands", value.toSet()).apply()

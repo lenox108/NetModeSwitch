@@ -63,6 +63,45 @@ object HotspotControl {
         }
     }
 
+    /** The hotspot screen's power button: this band, channel and route, restarting only if needed. */
+    internal suspend fun startRadio(band: String, channel: Int, mode: TetherMode): String {
+        if (!busy.tryLock()) return "Точка доступа: подожди, предыдущая команда ещё выполняется"
+        try {
+            if (Privileged.choose() != Backend.ROOT) return "Для запуска нужен root"
+            val result = presetDevice().launch(band, channel, mode)
+            Prefs.log("Точка доступа: $result")
+            return result
+        } finally {
+            HotspotTiles.refresh()
+            busy.unlock()
+        }
+    }
+
+    /**
+     * Writes a band and channel picked on the hotspot screen into Android's config while the
+     * hotspot is off, so the system shade and plain "on" use them too. Returns the saved config,
+     * or null when nothing was written (hotspot running, no root, invalid, busy).
+     */
+    internal suspend fun saveRadio(band: String, channel: Int): ApSettings? {
+        if (band == "keep" || Compat.SDK < 30 || !busy.tryLock()) return null
+        try {
+            if (Privileged.choose() != Backend.ROOT) return null.also { Prefs.log("Точка доступа: выбор частоты не записан — нет root") }
+            if (isOn()) return null
+            val old = HotspotConfig.read() ?: return null.also { Prefs.log("Точка доступа: выбор частоты не записан — не прочитаны настройки") }
+            val single = band in listOf("2", "5", "6")
+            val wantChannel = if (single) channel else 0
+            if (ApRadio.key(old.radio) == band && (!single || old.channel == wantChannel)) return old
+            val next = old.copy(band = band, channel = wantChannel, radio = ApRadio.value(band, wantChannel, old.radio))
+            val error = HotspotConfig.validate(next, old) ?: HotspotConfig.write(next, old)
+            if (error != null) return null.also { Prefs.log("Точка доступа: ${ApRadio.label(band)} · кан. $wantChannel не записан — $error") }
+            Prefs.log("Точка доступа: выбран диапазон ${ApRadio.label(band)}" + if (wantChannel != 0) " · кан. $wantChannel" else "")
+            return HotspotConfig.read()
+        } finally {
+            HotspotTiles.refresh()
+            busy.unlock()
+        }
+    }
+
     private fun presetDevice() = HotspotPresetStart(object : HotspotPresetStart.Device {
         override suspend fun read() = HotspotConfig.read()
         override suspend fun validate(next: ApSettings, old: ApSettings): String? {
@@ -99,14 +138,27 @@ object HotspotControl {
         finally { HotspotTiles.refresh(); busy.unlock() }
     }
 
-    suspend fun stop(): String {
+    /**
+     * [keepRoute]: the hotspot screen shows the chosen route next to its power button, so it
+     * stays chosen there. Tiles and widgets keep the old behaviour and fall back to direct.
+     */
+    suspend fun stop(keepRoute: Boolean = false): String {
         if (!busy.tryLock()) return "Точка доступа: подожди, предыдущая команда ещё выполняется"
         try {
-            return if (isOn()) toggleLocked(Prefs.tetherMode) else "Точка доступа уже выключена"
+            return if (isOn()) toggleLocked(Prefs.tetherMode, keepRoute) else "Точка доступа уже выключена"
         } finally { busy.unlock() }
     }
 
-    private suspend fun toggleLocked(mode: TetherMode): String {
+    /** Explicit "on": never turns an already running hotspot off; switches its route instead. */
+    suspend fun start(mode: TetherMode): String {
+        if (!busy.tryLock()) return "Точка доступа: подожди, предыдущая команда ещё выполняется"
+        try {
+            if (isOn() && Prefs.tetherMode == mode) return "Точка доступа уже включена · ${TetherRoute.apply()}"
+            return toggleLocked(mode)
+        } finally { busy.unlock() }
+    }
+
+    private suspend fun toggleLocked(mode: TetherMode, keepRoute: Boolean = false): String {
         if (Privileged.choose() != Backend.ROOT) return "раздача через ${TetherRoute.label(mode)}: нужен root"
         val on = isOn()
         val line = when {
@@ -121,7 +173,7 @@ object HotspotControl {
                 if (isOn()) {
                     "точка доступа не выключилась — раздача через ${TetherRoute.label(mode)} оставлена"
                 } else {
-                    Prefs.tetherMode = TetherMode.DIRECT
+                    if (!keepRoute) Prefs.tetherMode = TetherMode.DIRECT
                     TetherRoute.apply()
                     "точка доступа выключена"
                 }

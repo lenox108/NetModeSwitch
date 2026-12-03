@@ -34,187 +34,37 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="16dp">
-                    <LinearLayout
+                    <TextView
+                        android:id="@+id/powerTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:text="@string/ap_live_title"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_weight="1"
-                            android:layout_gravity="center_vertical" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/refreshLive"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/ap_refresh_short" />
-                    </LinearLayout>
+                        android:accessibilityHeading="true"
+                        android:accessibilityLiveRegion="polite"
+                        android:text="@string/ap_live_wait"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
                     <TextView
                         android:id="@+id/status"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textSize="13sp"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:text="@string/ap_live_wait" />
+                        style="@style/NMS.Hint"
+                        android:textSize="13sp" />
                     <TextView
                         android:id="@+id/liveTraffic"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="@string/ap_live_wait"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/statsToggle"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:text="@string/ap_stats_details"
-                            android:gravity="start|center_vertical"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            app:icon="@drawable/ic_expand"
-                            android:layout_weight="1"
-                            android:paddingStart="0dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/captureReport"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:text="@string/ap_diagnostics_short"
-                            android:layout_weight="1" />
-                    </LinearLayout>
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:id="@+id/statsDetails"
-                        android:visibility="gone">
-                        <TextView
-                            android:id="@+id/liveDetails"
-                            style="@style/NMS.Hint" />
-                        <TextView
-                            style="@style/NMS.Hint"
-                            android:text="@string/ap_traffic_hint" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/ap_quick_title"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="?attr/colorOnSurface" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/stopHotspot"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:visibility="gone"
-                    android:text="@string/ap_stop" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:id="@+id/quickActions"
-                android:layout_marginBottom="4dp">
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/startVpn"
-                    style="@style/NMS.HotspotQuick"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:enabled="false"
-                    android:text="@string/ap_quick_vpn" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/startProxy"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    style="@style/NMS.HotspotQuick"
-                    android:layout_weight="1"
-                    android:enabled="false"
-                    android:text="@string/ap_quick_proxy"
-                    android:layout_marginStart="12dp" />
-            </LinearLayout>
-            <com.google.android.material.card.MaterialCardView
-                style="@style/NMS.HotspotCard">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/ap_presets_title"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:paddingStart="4dp" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/addPreset"
-                            style="@style/Widget.Material3.Button.IconButton"
-                            android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:contentDescription="@string/ap_preset_add"
-                            app:icon="@drawable/ic_add" />
-                    </LinearLayout>
-                    <LinearLayout
-                        android:id="@+id/presetGrid"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-                    <TextView
-                        android:id="@+id/presetHint"
-                        style="@style/NMS.Hint"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/ap_presets_hint" />
-                    <TextView
-                        android:id="@+id/presetStatus"
-                        style="@style/NMS.Hint"
-                        android:visibility="gone"
-                        android:accessibilityLiveRegion="polite" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-            <com.google.android.material.card.MaterialCardView
-                style="@style/NMS.HotspotCard">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/tether_section"
-                        android:textSize="14sp"
+                        android:layout_marginTop="8dp"
+                        android:textSize="18sp"
                         android:textStyle="bold"
-                        android:textColor="?attr/colorOnSurface"
-                        android:layout_marginBottom="8dp" />
+                        android:visibility="gone" />
                     <TextView
-                        style="@style/NMS.Hint"
-                        android:text="@string/ap_route_immediate" />
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/tether_section"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/routeGroup"
                         android:layout_width="match_parent"
@@ -262,20 +112,14 @@
                             android:layout_height="wrap_content" />
                     </LinearLayout>
                     <TextView
-                        android:id="@+id/tetherStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:alpha="0.7"
-                        android:textSize="13sp" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/ap_band"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/ap_freq_title"
                         android:textColor="?attr/colorOnSurface"
-                        android:layout_marginBottom="8dp"
-                        android:layout_marginTop="16dp" />
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/bandPrimary"
                         android:layout_width="match_parent"
@@ -336,12 +180,6 @@
                     <TextView
                         android:id="@+id/bandHint"
                         style="@style/NMS.Hint" />
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/wifiCountry"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/wifi_country_title" />
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -359,9 +197,200 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
                     </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/wifiCountry"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_gravity="end"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/wifi_country_title" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/powerButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="12dp"
+                        android:contentDescription="@string/ap_power_on"
+                        android:enabled="false"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp"
+                        android:padding="0dp"
+                        app:cornerRadius="24dp"
+                        app:icon="@drawable/ic_hotspot_power"
+                        app:iconGravity="textStart"
+                        app:iconPadding="0dp"
+                        app:iconSize="22dp"
+                        app:elevation="0dp" />
                     <TextView
+                        android:id="@+id/tetherStatus"
                         style="@style/NMS.Hint"
-                        android:text="@string/ap_band_save_hint" />
+                        android:accessibilityLiveRegion="polite" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/statsToggle"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="start|center_vertical"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingStart="0dp"
+                            android:paddingEnd="4dp"
+                            android:text="@string/ap_stats_details"
+                            app:icon="@drawable/ic_expand"
+                            app:iconPadding="4dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/checkTether"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:enabled="false"
+                            android:text="@string/ap_check_short" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/captureReport"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:text="@string/ap_diagnostics_short" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/statsDetails"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+                        <TextView
+                            android:id="@+id/liveDetails"
+                            style="@style/NMS.Hint" />
+                        <TextView
+                            style="@style/NMS.Hint"
+                            android:text="@string/ap_traffic_hint" />
+                        <TextView
+                            style="@style/NMS.Hint"
+                            android:text="@string/tether_hint" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                style="@style/NMS.HotspotCard">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/presetsToggle"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="start|center_vertical"
+                            android:text="@string/ap_presets_title"
+                            app:icon="@drawable/ic_expand"
+                            app:iconGravity="end" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/addPreset"
+                            style="@style/Widget.Material3.Button.IconButton"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
+                            android:contentDescription="@string/ap_preset_add"
+                            app:icon="@drawable/ic_add" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/presetsDetails"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <LinearLayout
+                            android:id="@+id/presetGrid"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+                        <TextView
+                            android:id="@+id/presetHint"
+                            style="@style/NMS.Hint"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/ap_presets_hint" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/presetStatus"
+                        style="@style/NMS.Hint"
+                        android:visibility="gone"
+                        android:accessibilityLiveRegion="polite" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/ttlCard"
+                style="@style/NMS.HotspotCard">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/fixTtl"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:enabled="false"
+                        android:text="@string/tether_ttl_enabled" />
+                    <TextView
+                        android:id="@+id/ttlRouteHint"
+                        style="@style/NMS.Hint"
+                        android:text="@string/tether_ttl_route_hint"
+                        android:visibility="gone" />
+                    <LinearLayout
+                        android:id="@+id/ttlRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/tether_ttl_value" />
+                        <com.netmode.switcher.ChoiceView
+                            android:id="@+id/ttlValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:enabled="false" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/tweaksOffloadHint"
+                        style="@style/NMS.Hint"
+                        android:text="@string/tether_ttl_offload_hint" />
+                    <TextView
+                        android:id="@+id/tweaksStatus"
+                        style="@style/NMS.Hint"
+                        android:accessibilityLiveRegion="polite"
+                        android:text="@string/tether_tweaks_off" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/checkTweaks"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:enabled="false"
+                        android:text="@string/tether_tweaks_check" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <com.google.android.material.card.MaterialCardView
@@ -404,11 +433,11 @@
                     android:padding="16dp">
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/identityToggle"
+                        style="@style/Widget.Material3.Button.TextButton"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/ap_identity_title"
                         android:gravity="start|center_vertical"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        android:text="@string/ap_wifi_settings_title"
                         app:icon="@drawable/ic_expand"
                         app:iconGravity="end" />
                     <TextView
@@ -416,10 +445,10 @@
                         style="@style/NMS.Hint"
                         android:text="@string/ap_settings_section_hint" />
                     <LinearLayout
+                        android:id="@+id/identityDetails"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:id="@+id/identityDetails"
                         android:visibility="gone">
                         <com.google.android.material.textfield.TextInputLayout
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -468,168 +497,88 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content" />
                         </LinearLayout>
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-            <com.google.android.material.card.MaterialCardView
-                style="@style/NMS.HotspotCard">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/advancedToggle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/ap_advanced_title"
-                        android:gravity="start|center_vertical"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        app:icon="@drawable/ic_expand"
-                        app:iconGravity="end" />
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:id="@+id/advancedDetails"
-                        android:visibility="gone">
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/ap_wifi_advanced"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_marginBottom="8dp" />
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/ap_clients"
-                                android:textSize="15sp" />
-                            <com.netmode.switcher.ChoiceView
-                                android:id="@+id/clients"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content" />
-                        </LinearLayout>
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/autoOff"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/ap_autooff" />
-                        <LinearLayout
-                            android:id="@+id/timeoutRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:alpha="0.7"
-                                android:text="@string/ap_timeout"
-                                android:textSize="14sp" />
-                            <com.netmode.switcher.ChoiceView
-                                android:id="@+id/timeout"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content" />
-                        </LinearLayout>
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/hidden"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/ap_hidden" />
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/ax"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/ap_ax" />
-                        <TextView
-                            style="@style/NMS.Hint"
-                            android:text="@string/ap_ax_hint" />
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/randomMac"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/ap_mac" />
-                        <TextView
-                            style="@style/NMS.Hint"
-                            android:text="@string/ap_channel_hint" />
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tether_ttl_section"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_marginBottom="8dp" />
-                        <com.google.android.material.materialswitch.MaterialSwitch
-                            android:id="@+id/fixTtl"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:enabled="false"
-                            android:text="@string/tether_ttl_enabled" />
-                        <LinearLayout
-                            android:id="@+id/ttlRow"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/tether_ttl_value" />
-                            <com.netmode.switcher.ChoiceView
-                                android:id="@+id/ttlValue"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:enabled="false" />
-                        </LinearLayout>
-                        <TextView
-                            android:id="@+id/tweaksOffloadHint"
-                            style="@style/NMS.Hint"
-                            android:text="@string/tether_ttl_offload_hint" />
-                        <TextView
-                            android:id="@+id/tweaksStatus"
-                            style="@style/NMS.Hint"
-                            android:accessibilityLiveRegion="polite"
-                            android:text="@string/tether_tweaks_off" />
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/checkTweaks"
+                            android:id="@+id/advancedToggle"
                             style="@style/Widget.Material3.Button.TextButton"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:enabled="false"
-                            android:text="@string/tether_tweaks_check" />
-                        <TextView
+                            android:layout_marginTop="8dp"
+                            android:gravity="start|center_vertical"
+                            android:text="@string/ap_advanced_title"
+                            app:icon="@drawable/ic_expand"
+                            app:iconGravity="end" />
+                        <LinearLayout
+                            android:id="@+id/advancedDetails"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/ap_checks_title"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_marginBottom="8dp" />
-                        <TextView
-                            style="@style/NMS.Hint"
-                            android:text="@string/tether_hint" />
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/checkTether"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/tether_check" />
+                            android:orientation="vertical"
+                            android:visibility="gone">
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="@string/ap_clients"
+                                    android:textSize="15sp" />
+                                <com.netmode.switcher.ChoiceView
+                                    android:id="@+id/clients"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content" />
+                            </LinearLayout>
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/autoOff"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/ap_autooff" />
+                            <LinearLayout
+                                android:id="@+id/timeoutRow"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:alpha="0.7"
+                                    android:text="@string/ap_timeout"
+                                    android:textSize="14sp" />
+                                <com.netmode.switcher.ChoiceView
+                                    android:id="@+id/timeout"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content" />
+                            </LinearLayout>
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/hidden"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/ap_hidden" />
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/ax"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/ap_ax" />
+                            <TextView
+                                style="@style/NMS.Hint"
+                                android:text="@string/ap_ax_hint" />
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/randomMac"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:text="@string/ap_mac" />
+                            <TextView
+                                style="@style/NMS.Hint"
+                                android:text="@string/ap_channel_hint" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

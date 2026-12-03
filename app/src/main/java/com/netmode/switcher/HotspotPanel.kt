@@ -25,7 +25,12 @@ import java.io.File
 import java.util.Locale
 
 /** The live page observes only while visible, with one bounded refresh in flight. */
-internal class HotspotPanel(private val activity: AppCompatActivity, private val ui: ActivityHotspotBinding) {
+internal class HotspotPanel(
+    private val activity: AppCompatActivity,
+    private val ui: ActivityHotspotBinding,
+    /** Paints the power button: the activity adds the band, channel and route to it. */
+    private val power: (Boolean?) -> Unit = { HotspotScreen.power(ui, it, Prefs.tetherMode) },
+) {
     private val busy = Mutex()
     private val traffic = HotspotTelemetry()
     private val names = activity.getSharedPreferences("hotspot_client_names", 0)
@@ -54,7 +59,8 @@ internal class HotspotPanel(private val activity: AppCompatActivity, private val
                 if (reportFile.exists()) showReport(reportFile.readText()) else message("Сохранённых отчётов пока нет")
                 true
             }
-        ui.refreshLive.setOnClickListener { refresh() }
+        activity.findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar).menu
+            .add(R.string.ap_refresh).setOnMenuItemClickListener { refresh(); true }
         ui.captureReport.setOnClickListener { capture() }
         ui.captureReport.setOnLongClickListener {
             if (reportFile.exists()) showReport(reportFile.readText()) else message("Сохранённых отчётов пока нет")
@@ -75,13 +81,13 @@ internal class HotspotPanel(private val activity: AppCompatActivity, private val
 
     private suspend fun update() {
         if (!busy.tryLock()) return
-        ui.refreshLive.isEnabled = false
         try {
             val snapshot = HotspotMonitor.snapshot()
             render(snapshot)
         } catch (cancel: CancellationException) { throw cancel
         } catch (_: Exception) {
             traffic.sample(SystemClock.elapsedRealtime(), null)
+            power(null)
             ui.status.text = "Состояние недоступно — проверь root / Shizuku"
             ui.liveTraffic.text = "Нет данных о трафике"
             ui.liveDetails.text = "Обновление раз в 8 секунд, пока экран открыт"
@@ -89,16 +95,16 @@ internal class HotspotPanel(private val activity: AppCompatActivity, private val
             ui.peerList.removeAllViews()
             peerSignature = ""
         } finally {
-            ui.refreshLive.isEnabled = true
             busy.unlock()
         }
     }
 
     internal fun render(snapshot: HotspotSnapshot) {
-        snapshot.enabled?.let { on -> HotspotScreen.quick(ui, if (on) Prefs.tetherMode else null) }
+        snapshot.enabled?.let { on -> power(on) }
         ui.status.text = when (snapshot.enabled) {
-            true -> "Точка доступа включена\n" + snapshot.radios.joinToString("\n").ifBlank { "Диапазон пока недоступен" }
-            false -> "Точка доступа выключена"
+            true -> snapshot.radios.joinToString("\n").ifBlank { "Диапазон пока недоступен" } +
+                (snapshot.clientCount?.let { "\nУстройств: $it" } ?: "")
+            false -> "Нажми кнопку ниже, чтобы включить"
             null -> "Точка запускается или состояние недоступно"
         }
         val now = SystemClock.elapsedRealtime()

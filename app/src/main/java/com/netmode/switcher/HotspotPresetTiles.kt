@@ -23,15 +23,12 @@ internal object HotspotPresetTiles {
     private val entries = listOf(
         Entry(HotspotPreset("2", TetherMode.VPN), HotspotVpn24TileService::class.java, R.string.ap_tile_vpn_24),
         Entry(HotspotPreset("5", TetherMode.VPN), HotspotVpn5TileService::class.java, R.string.ap_tile_vpn_5),
-        Entry(HotspotPreset("6", TetherMode.VPN), HotspotVpn6TileService::class.java, R.string.ap_tile_vpn_6),
         Entry(HotspotPreset("dual25", TetherMode.VPN), HotspotVpnDualTileService::class.java, R.string.ap_tile_vpn_dual),
         Entry(HotspotPreset("2", TetherMode.PROXY), HotspotProxy24TileService::class.java, R.string.ap_tile_proxy_24),
         Entry(HotspotPreset("5", TetherMode.PROXY), HotspotProxy5TileService::class.java, R.string.ap_tile_proxy_5),
-        Entry(HotspotPreset("6", TetherMode.PROXY), HotspotProxy6TileService::class.java, R.string.ap_tile_proxy_6),
         Entry(HotspotPreset("dual25", TetherMode.PROXY), HotspotProxyDualTileService::class.java, R.string.ap_tile_proxy_dual),
         Entry(HotspotPreset("2", TetherMode.DIRECT), HotspotDirect24TileService::class.java, R.string.ap_tile_direct_24),
         Entry(HotspotPreset("5", TetherMode.DIRECT), HotspotDirect5TileService::class.java, R.string.ap_tile_direct_5),
-        Entry(HotspotPreset("6", TetherMode.DIRECT), HotspotDirect6TileService::class.java, R.string.ap_tile_direct_6),
         Entry(HotspotPreset("dual25", TetherMode.DIRECT), HotspotDirectDualTileService::class.java, R.string.ap_tile_direct_dual),
     )
     internal val listening: MutableSet<PresetHotspotTileService> = java.util.concurrent.ConcurrentHashMap.newKeySet()
@@ -203,10 +200,6 @@ class HotspotVpn5TileService : PresetHotspotTileService() {
     override val band = "5"
     override val mode = TetherMode.VPN
 }
-class HotspotVpn6TileService : PresetHotspotTileService() {
-    override val band = "6"
-    override val mode = TetherMode.VPN
-}
 class HotspotVpnDualTileService : PresetHotspotTileService() {
     override val band = "dual25"
     override val mode = TetherMode.VPN
@@ -219,10 +212,6 @@ class HotspotProxy5TileService : PresetHotspotTileService() {
     override val band = "5"
     override val mode = TetherMode.PROXY
 }
-class HotspotProxy6TileService : PresetHotspotTileService() {
-    override val band = "6"
-    override val mode = TetherMode.PROXY
-}
 class HotspotProxyDualTileService : PresetHotspotTileService() {
     override val band = "dual25"
     override val mode = TetherMode.PROXY
@@ -233,10 +222,6 @@ class HotspotDirect24TileService : PresetHotspotTileService() {
 }
 class HotspotDirect5TileService : PresetHotspotTileService() {
     override val band = "5"
-    override val mode = TetherMode.DIRECT
-}
-class HotspotDirect6TileService : PresetHotspotTileService() {
-    override val band = "6"
     override val mode = TetherMode.DIRECT
 }
 class HotspotDirectDualTileService : PresetHotspotTileService() {
