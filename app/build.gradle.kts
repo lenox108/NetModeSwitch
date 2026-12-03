@@ -12,8 +12,8 @@ android {
         applicationId = "com.netmode.switcher"
         minSdk = 34
         targetSdk = 36
-        versionCode = 89
-        versionName = "3.7"
+        versionCode = 90
+        versionName = "3.8"
     }
 
     // One code base, two builds: "modern" for Android 14+ as it always was, "a10" down to
