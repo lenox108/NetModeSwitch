@@ -93,15 +93,19 @@ class FreezerActivity : AppCompatActivity() {
         val have = Freezer.apps.map { it.key }
         val added = picked.filter { it !in have }
         val removed = have.filter { it !in picked }
+        // Opened on a group (its shortcut, then "Настроить"): new apps go straight into it.
+        val group = groupControls.selection.name?.takeIf { it in Freezer.groups() }
         val work = App.scope.async {
             if (removed.isNotEmpty()) Freezer.remove(removed)
-            Freezer.add(added)
+            Freezer.add(added, group = group)
         }
         lifecycleScope.launch {
             val n = work.await()
             val text = when {
-                added.isNotEmpty() && !Privileged.available() -> getString(R.string.ice_added_no_access, n)
-                added.isNotEmpty() -> getString(R.string.ice_added_n, n)
+                added.isNotEmpty() && !Privileged.available() ->
+                    if (group != null) getString(R.string.ice_added_group_no_access, n, group) else getString(R.string.ice_added_no_access, n)
+                added.isNotEmpty() ->
+                    if (group != null) getString(R.string.ice_added_group_n, n, group) else getString(R.string.ice_added_n, n)
                 removed.isNotEmpty() -> getString(R.string.ice_removed_n, removed.size)
                 else -> null
             }

@@ -248,14 +248,18 @@ object Freezer {
 
     // --- the work -----------------------------------------------------------------------------
 
-    /** Puts [keys] into the freezer and freezes them. Returns how many were added. */
-    suspend fun add(keys: List<String>, why: String = "добавлено"): Int {
+    /**
+     * Puts [keys] into the freezer, in [group] when it is given (the group the user was looking
+     * at), and freezes them. Returns how many were added.
+     */
+    suspend fun add(keys: List<String>, why: String = "добавлено", group: String? = null): Int {
         val have = apps.map { it.key }.toSet()
         val guarded = AppFreezer.protectedPackages()
         val fresh = keys.filter { it !in have && AppKey.valid(it) && AppKey.pkg(it) !in guarded }
         if (fresh.isEmpty()) return 0
         val now = System.currentTimeMillis()
-        edit { it + fresh.map { k -> IceApp(k, thawedAt = now, addedAt = now) } }
+        val into = group?.takeIf { it in groups() }
+        edit { it + fresh.map { k -> IceApp(k, thawedAt = now, addedAt = now, group = into) } }
         ConditionWatch.grantUsageAccess()
         lock.withLock { if (Privileged.available()) freezeLocked(fresh, why, checkGone = false) }
         ensureInstant()
