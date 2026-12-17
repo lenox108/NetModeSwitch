@@ -1007,6 +1007,8 @@
     <string name="ice_no_access">Нет root или Shizuku — замораживать и размораживать нечем</string>
     <string name="ice_added_n">Добавлено и заморожено: %1$d</string>
     <string name="ice_added_no_access">Добавлено: %1$d. Заморозятся, когда появится root или Shizuku</string>
+    <string name="ice_added_group_n">Добавлено в группу «%2$s» и заморожено: %1$d</string>
+    <string name="ice_added_group_no_access">Добавлено в группу «%2$s»: %1$d. Заморозятся, когда появится root или Shizuku</string>
     <string name="ice_removed_n">Убрано из морозилки: %1$d</string>
     <string name="ice_freeze_all">Заморозить всё</string>
     <string name="ice_all_frozen">Всё уже заморожено</string>
