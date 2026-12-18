@@ -51,13 +51,14 @@ class RuleEditActivity : AppCompatActivity() {
         SYS(R.drawable.ic_settings, R.string.act_sys),
         APPS(R.drawable.ic_apps, R.string.act_apps),
         LAUNCH(R.drawable.ic_t_app, R.string.act_launch),
+        LAUNCH_BG(R.drawable.ic_t_app, R.string.act_launch_bg),
         UNLOAD(R.drawable.ic_a_clean, R.string.act_unload),
         NOTE(R.drawable.ic_log, R.string.act_note),
         HTTP(R.drawable.ic_t_net, R.string.act_http),
         SHELL(R.drawable.ic_edit, R.string.act_shell);
 
         /** Works under both endings and is not mirrored into a custom end: the app actions. */
-        val anyEnd: Boolean get() = this == APPS || this == LAUNCH || this == UNLOAD || isText
+        val anyEnd: Boolean get() = this == APPS || this == LAUNCH || this == LAUNCH_BG || this == UNLOAD || isText
 
         /** A one-off with a text of its own: a notification, a request, a command. */
         val isText: Boolean get() = this == NOTE || this == HTTP || this == SHELL
@@ -166,6 +167,8 @@ class RuleEditActivity : AppCompatActivity() {
     private var appMethods = mapOf<String, FreezeMethod>()
     private var keepStopped = setOf<String>()
     private var launchApps = listOf<String>()
+    /** [Act.LAUNCH_BG]: apps started without a window, see [BackgroundLaunch]. */
+    private var bgApps = listOf<String>()
     private var unloadAll = false
     /** [Act.ICE]: thaw (or freeze) these freezer groups and apps, see [IceAction]. */
     private var iceThaw = true
@@ -197,6 +200,7 @@ class RuleEditActivity : AppCompatActivity() {
         var stopApps = listOf<String>()
         var appMethods = mapOf<String, FreezeMethod>()
         var launchApps = listOf<String>()
+        var bgApps = listOf<String>()
         var unloadAll = false
         var sys = mapOf<String, String>()
         val texts = mutableMapOf<Act, String>()
@@ -209,6 +213,7 @@ class RuleEditActivity : AppCompatActivity() {
                 Act.LOC -> loc = null; Act.TILES -> tiles = emptyMap()
                 Act.APPS -> { stopApps = emptyList(); appMethods = emptyMap() }
                 Act.LAUNCH -> launchApps = emptyList()
+                Act.LAUNCH_BG -> bgApps = emptyList()
                 Act.SYS -> sys = emptyMap()
                 Act.NOTE, Act.HTTP, Act.SHELL -> texts -= a
                 Act.UNLOAD, Act.RECONNECT, Act.ICE, Act.JOIN, Act.SIMPWR -> Unit
@@ -221,9 +226,10 @@ class RuleEditActivity : AppCompatActivity() {
             vpn = e.vpn; vpnOffApp = e.vpnOffApp; dataSim = e.dataSim; airplane = e.airplane; powerSave = e.powerSave
             bt = e.bt; loc = e.loc; tiles = e.tiles
             stopApps = e.stopApps; appMethods = e.stopApps.associateWith { e.appMethods[it] ?: FreezeMethod.STOP_RESTRICT }
-            launchApps = e.launchApps; unloadAll = e.unloadAll
+            launchApps = e.launchApps; bgApps = e.bgApps; unloadAll = e.unloadAll
             if (stopApps.isNotEmpty()) shown += Act.APPS
             if (launchApps.isNotEmpty()) shown += Act.LAUNCH
+            if (bgApps.isNotEmpty()) shown += Act.LAUNCH_BG
             if (e.unload) shown += Act.UNLOAD
             if (net != null) shown += Act.NET
             if (data != null) shown += Act.DATA
@@ -255,7 +261,7 @@ class RuleEditActivity : AppCompatActivity() {
     private val simSlots by lazy { Sims.slots() }
 
     /** Which list the app picker is filling. */
-    private enum class Pick { STOP, TRIGGER, PASS, LAUNCH, END_STOP, END_LAUNCH, UNLOCK_STOP, UNLOCK_LAUNCH, UNLOAD_KEEP }
+    private enum class Pick { STOP, TRIGGER, PASS, LAUNCH, BG, END_STOP, END_LAUNCH, END_BG, UNLOCK_STOP, UNLOCK_LAUNCH, UNLOCK_BG, UNLOAD_KEEP }
     private var picking = Pick.STOP
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
@@ -273,6 +279,9 @@ class RuleEditActivity : AppCompatActivity() {
                 Pick.END_LAUNCH -> { atEnd.launchApps = pkgs.toList(); if (atEnd.launchApps.isEmpty()) atEnd.shown -= Act.LAUNCH }
                 Pick.UNLOCK_STOP -> { unlock.stopApps = pkgs.toList(); unlock.appMethods = methods; if (unlock.stopApps.isEmpty()) unlock.shown -= Act.APPS }
                 Pick.UNLOCK_LAUNCH -> { unlock.launchApps = pkgs.toList(); if (unlock.launchApps.isEmpty()) unlock.shown -= Act.LAUNCH }
+                Pick.BG -> { bgApps = pkgs.toList(); if (bgApps.isEmpty()) shown -= Act.LAUNCH_BG }
+                Pick.END_BG -> { atEnd.bgApps = pkgs.toList(); if (atEnd.bgApps.isEmpty()) atEnd.shown -= Act.LAUNCH_BG }
+                Pick.UNLOCK_BG -> { unlock.bgApps = pkgs.toList(); if (unlock.bgApps.isEmpty()) unlock.shown -= Act.LAUNCH_BG }
                 // One list for every rule and the widget, so it is kept at once, not with the rule.
                 Pick.UNLOAD_KEEP -> Prefs.unloadExclude = pkgs.toList()
                 Pick.STOP -> {
@@ -401,6 +410,9 @@ class RuleEditActivity : AppCompatActivity() {
         airplane = r.airplane; powerSave = r.powerSave; btOff = r.bluetoothOff; locOff = r.locationOff
         tiles = r.tiles; packages = r.packages; keepStopped = r.keepStopped
         launchApps = r.launchApps; atEnd.stopApps = r.endStopApps; atEnd.launchApps = r.endLaunchApps
+        bgApps = r.bgApps; atEnd.bgApps = r.endBgApps
+        if (atEnd.bgApps.isNotEmpty()) atEnd.shown += Act.LAUNCH_BG
+        if (bgApps.isNotEmpty()) shown += Act.LAUNCH_BG
         atEnd.appMethods = r.endStopApps.associateWith { r.endMethodOf(it) }
         if (atEnd.stopApps.isNotEmpty()) atEnd.shown += Act.APPS
         if (atEnd.launchApps.isNotEmpty()) atEnd.shown += Act.LAUNCH
@@ -1169,6 +1181,15 @@ class RuleEditActivity : AppCompatActivity() {
                     row(box, a, getString(a.title), b, remove)
                     if (launchApps.isNotEmpty()) sub(box, hint(AppPickerActivity.labels(launchApps).joinToString(", ")))
                 }
+                Act.LAUNCH_BG -> {
+                    val b = MaterialButton(this, null, android.R.attr.borderlessButtonStyle).apply {
+                        isAllCaps = false
+                        text = getString(R.string.apps_choose_n, bgApps.size)
+                        setOnClickListener { pickPlain(Pick.BG, bgApps) }
+                    }
+                    row(box, a, getString(a.title), b, remove)
+                    bgHints(box, bgApps)
+                }
                 Act.APPS -> {
                     val b = MaterialButton(this, null, android.R.attr.borderlessButtonStyle).apply {
                         isAllCaps = false
@@ -1331,6 +1352,15 @@ class RuleEditActivity : AppCompatActivity() {
                     row(box, a, getString(a.title), b, remove)
                     if (st.launchApps.isNotEmpty()) sub(box, hint(AppPickerActivity.labels(st.launchApps).joinToString(", ")))
                 }
+                Act.LAUNCH_BG -> {
+                    val b = MaterialButton(this, null, android.R.attr.borderlessButtonStyle).apply {
+                        isAllCaps = false
+                        text = getString(R.string.apps_choose_n, st.bgApps.size)
+                        setOnClickListener { pickPlain(if (st === unlock) Pick.UNLOCK_BG else Pick.END_BG, st.bgApps) }
+                    }
+                    row(box, a, getString(a.title), b, remove)
+                    bgHints(box, st.bgApps)
+                }
                 Act.SYS -> {
                     row(box, a, getString(a.title), changeButton(st.sys.isEmpty()) { pickSys(st.sys) { st.sys = it; paint() } }, remove)
                     if (st.sys.isNotEmpty()) sub(box, hint(SysKey.summary(st.sys)))
@@ -1348,6 +1378,14 @@ class RuleEditActivity : AppCompatActivity() {
     }
 
 
+
+    /** The chosen apps, what the action does, and the apps it cannot start without a window. */
+    private fun bgHints(box: LinearLayout, apps: List<String>) {
+        if (apps.isNotEmpty()) sub(box, hint(AppPickerActivity.labels(apps).joinToString(", ")))
+        sub(box, hint(getString(R.string.launch_bg_hint)))
+        val no = BackgroundLaunch.unsupported(this, apps)
+        if (no.isNotEmpty()) sub(box, hint(getString(R.string.launch_bg_unsupported, AppPickerActivity.labels(no).joinToString(", "))))
+    }
 
     /** Keeps [list] to the actions in [acts], in its own order; ones not in it yet go last. */
     private fun sync(list: MutableList<String>, acts: Collection<Act>) {
@@ -1532,6 +1570,7 @@ class RuleEditActivity : AppCompatActivity() {
             Act.AIRPLANE -> airplane = null; Act.POWERSAVE -> powerSave = null; Act.BT -> btOff = false
             Act.LOC -> locOff = false; Act.TILES -> tiles = emptyMap(); Act.APPS -> packages = emptyList()
             Act.LAUNCH -> launchApps = emptyList()
+            Act.LAUNCH_BG -> bgApps = emptyList()
             Act.SYS -> sys = emptyMap()
             Act.NOTE, Act.HTTP, Act.SHELL -> texts -= a
             Act.ICE -> iceTargets = emptyList()
@@ -1679,6 +1718,7 @@ class RuleEditActivity : AppCompatActivity() {
                     when (a) {
                         Act.APPS -> pickWithMethods(if (forUnlock) Pick.UNLOCK_STOP else Pick.END_STOP, target.stopApps, target.appMethods)
                         Act.LAUNCH -> pickPlain(if (forUnlock) Pick.UNLOCK_LAUNCH else Pick.END_LAUNCH, target.launchApps)
+                        Act.LAUNCH_BG -> pickPlain(if (forUnlock) Pick.UNLOCK_BG else Pick.END_BG, target.bgApps)
                         Act.SYS -> pickSys(target.sys) { target.sys = it; paint() }
                         Act.NOTE, Act.HTTP, Act.SHELL -> askText(a, null) { t ->
                             if (t == null) target.shown -= a else target.texts[a] = t; paint()
@@ -1698,6 +1738,7 @@ class RuleEditActivity : AppCompatActivity() {
                     Act.TILES -> pickTiles(tiles) { tiles = it; if (tiles.isEmpty()) shown -= Act.TILES; paint() }
                     Act.APPS -> pickApps()
                     Act.LAUNCH -> pickPlain(Pick.LAUNCH, launchApps)
+                    Act.LAUNCH_BG -> pickPlain(Pick.BG, bgApps)
                     Act.SYS -> pickSys(sys) { sys = it; if (sys.isEmpty()) shown -= Act.SYS; paint() }
                     Act.NOTE, Act.HTTP, Act.SHELL -> askText(a, null) { t -> if (t == null) shown -= a else texts[a] = t; paint() }
                     Act.ICE -> pickIce()
@@ -2204,9 +2245,11 @@ class RuleEditActivity : AppCompatActivity() {
             cells = cells.takeIf { t == Trigger.PLACE || t == Trigger.WIFI }.orEmpty(),
             wakeWifi = t == Trigger.WIFI && v.wakeRow.toggle.isChecked,
             launchApps = launchApps.takeIf { Act.LAUNCH in shown }.orEmpty(),
+            bgApps = bgApps.takeIf { Act.LAUNCH_BG in shown }.orEmpty(),
             endStopApps = atEnd.stopApps.takeIf { restores && Act.APPS in atEnd.shown }.orEmpty(),
             endAppMethods = atEnd.appMethods.filterKeys { it in atEnd.stopApps },
             endLaunchApps = atEnd.launchApps.takeIf { restores && Act.LAUNCH in atEnd.shown }.orEmpty(),
+            endBgApps = atEnd.bgApps.takeIf { restores && Act.LAUNCH_BG in atEnd.shown }.orEmpty(),
             lockWindow = t == Trigger.LOCKED && v.lockWindow.isChecked,
             unload = Act.UNLOAD in shown,
             reconnect = Act.RECONNECT in shown,
@@ -2264,6 +2307,7 @@ class RuleEditActivity : AppCompatActivity() {
             dataSim = e(Act.DATASIM, u.dataSim), tiles = e(Act.TILES, u.tiles).orEmpty(),
             stopApps = stop, appMethods = u.appMethods.filterKeys { it in stop },
             launchApps = u.launchApps.takeIf { Act.LAUNCH in u.shown }.orEmpty(),
+            bgApps = u.bgApps.takeIf { Act.LAUNCH_BG in u.shown }.orEmpty(),
             unload = Act.UNLOAD in u.shown, unloadAll = u.unloadAll && Act.UNLOAD in u.shown,
             sys = e(Act.SYS, u.sys).orEmpty(),
             note = u.texts[Act.NOTE].takeIf { Act.NOTE in u.shown }, http = u.texts[Act.HTTP].takeIf { Act.HTTP in u.shown },

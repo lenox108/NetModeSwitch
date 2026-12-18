@@ -778,6 +778,9 @@
     <string name="wake_forget">Забыть вышки</string>
     <string name="wake_forget_confirm">Забыть запомненные вышки? Они начнут собираться заново, пока телефон подключён к этой сети</string>
     <string name="act_launch">Открыть приложения</string>
+    <string name="act_launch_bg">Запустить в фоне</string>
+    <string name="launch_bg_hint">Приложение запускается без окна, экран не меняется. Работает с плеерами музыки, подкастов и книг (Spotify, YouTube Music и т. п.)</string>
+    <string name="launch_bg_unsupported">Не умеют запускаться в фоне, будут пропущены: %1$s</string>
     <string name="end_stop_apps">Остановить приложения</string>
     <string name="end_launch_apps">Открыть приложения</string>
     <string name="end_apps_until_next">С запретом фона и замороженные — до следующего срабатывания правила</string>

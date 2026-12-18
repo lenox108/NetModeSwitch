@@ -55,7 +55,7 @@ internal object RuleCard {
         R.drawable.ic_log.takeIf { r.note != null },
         R.drawable.ic_edit.takeIf { r.shell != null },
         R.drawable.ic_a_clean.takeIf { r.unload },
-        R.drawable.ic_t_app.takeIf { r.launchApps.isNotEmpty() },
+        R.drawable.ic_t_app.takeIf { r.launchApps.isNotEmpty() || r.bgApps.isNotEmpty() },
     ).distinct()
 
     /** The picker's sections; a trigger not listed still shows, in the last one. */

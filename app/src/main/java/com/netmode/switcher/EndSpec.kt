@@ -39,6 +39,7 @@ data class EndSpec(
     val stopApps: List<String> = emptyList(),
     val appMethods: Map<String, FreezeMethod> = emptyMap(),
     val launchApps: List<String> = emptyList(),
+    val bgApps: List<String> = emptyList(),
     val unload: Boolean = false,
     val unloadAll: Boolean = false,
     val steps: List<String> = emptyList(),
@@ -60,7 +61,7 @@ data class EndSpec(
         .put("tiles", JSONObject().apply { tiles.forEach { (c, t) -> put(c, t.name) } })
         .put("stop", JSONArray(stopApps))
         .put("methods", JSONObject().apply { appMethods.forEach { (p, m) -> put(p, m.name) } })
-        .put("launch", JSONArray(launchApps))
+        .put("launch", JSONArray(launchApps)).put("bg", JSONArray(bgApps))
         .put("unl", unload).put("unlAll", unloadAll)
         .put("steps", JSONArray(steps))
         .put("sys", JSONObject(sys as Map<*, *>))
@@ -90,7 +91,7 @@ data class EndSpec(
             appMethods = o.optJSONObject("methods")?.let { m ->
                 m.keys().asSequence().mapNotNull { p -> runCatching { FreezeMethod.valueOf(m.getString(p)) }.getOrNull()?.let { p to it } }.toMap()
             }.orEmpty(),
-            launchApps = o.strings("launch"),
+            launchApps = o.strings("launch"), bgApps = o.strings("bg"),
             unload = o.optBoolean("unl", false), unloadAll = o.optBoolean("unlAll", false),
             steps = o.strings("steps"),
             sys = o.optJSONObject("sys")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } }.orEmpty(),

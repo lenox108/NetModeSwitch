@@ -97,8 +97,8 @@ object Steps {
      * order, with no pause, keeps no steps and runs as before: radios in one go, the tiles and
      * the VPN side by side.
      */
-    val START_ORDER = listOf("NET", "WIFI", "JOIN", "DATA", "HOTSPOT", "BT", "LOC", "AIRPLANE", "POWERSAVE", "DATASIM", "SIMPWR", "RECONNECT", "TILES", "VPN", "SYS", "ICE", "UNLOAD", "LAUNCH", "NOTE", "HTTP", "SHELL", "APPS")
-    val END_ORDER = listOf("NET", "DATA", "HOTSPOT", "WIFI", "BT", "LOC", "AIRPLANE", "POWERSAVE", "DATASIM", "TILES", "VPN", "SYS", "APPS", "UNLOAD", "LAUNCH", "NOTE", "HTTP", "SHELL")
+    val START_ORDER = listOf("NET", "WIFI", "JOIN", "DATA", "HOTSPOT", "BT", "LOC", "AIRPLANE", "POWERSAVE", "DATASIM", "SIMPWR", "RECONNECT", "TILES", "VPN", "SYS", "ICE", "UNLOAD", "LAUNCH", "LAUNCH_BG", "NOTE", "HTTP", "SHELL", "APPS")
+    val END_ORDER = listOf("NET", "DATA", "HOTSPOT", "WIFI", "BT", "LOC", "AIRPLANE", "POWERSAVE", "DATASIM", "TILES", "VPN", "SYS", "APPS", "UNLOAD", "LAUNCH", "LAUNCH_BG", "NOTE", "HTTP", "SHELL")
 
     /** What is worth saving of [steps]: nothing when they add nothing to the old fixed order. */
     fun toSave(steps: List<String>, legacy: List<String>): List<String> {

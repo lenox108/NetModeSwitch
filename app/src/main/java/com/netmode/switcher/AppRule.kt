@@ -292,6 +292,8 @@ data class AppRule(
     val wakeWifi: Boolean = false,
     /** Apps opened when the window opens. */
     val launchApps: List<String> = emptyList(),
+    /** Apps started without a window when the window opens, see [BackgroundLaunch]. */
+    val bgApps: List<String> = emptyList(),
     /**
      * At the end, whichever way it ends (put back or set by hand): apps to stop — "left the
      * car, the navigator closes" — and apps to open.
@@ -300,6 +302,7 @@ data class AppRule(
     /** Per-app method for [endStopApps], like [appMethods]; held until the next start. */
     val endAppMethods: Map<String, FreezeMethod> = emptyMap(),
     val endLaunchApps: List<String> = emptyList(),
+    val endBgApps: List<String> = emptyList(),
     /** Background processes of every app unloaded when the window opens, and at its end. */
     val unload: Boolean = false,
     val endUnload: Boolean = false,
@@ -416,7 +419,7 @@ data class AppRule(
             net = endNet, data = endData, wifi = endWifi, hotspot = endHotspot, hotspotVia = endHotspotVia, hotspotBand = endHotspotBand,
             bt = endBt, loc = endLoc, vpn = endVpn, vpnOffApp = endVpnOffApp, airplane = endAirplane, powerSave = endPowerSave,
             dataSim = endDataSim, tiles = endTiles, stopApps = endStopApps, appMethods = endAppMethods,
-            launchApps = endLaunchApps, unload = endUnload, unloadAll = endUnloadAll, steps = endSteps,
+            launchApps = endLaunchApps, bgApps = endBgApps, unload = endUnload, unloadAll = endUnloadAll, steps = endSteps,
             sys = endSys, note = endNote, http = endHttp, shell = endShell,
         )
 
@@ -426,7 +429,7 @@ data class AppRule(
         endNet = e.net, endData = e.data, endWifi = e.wifi, endHotspot = e.hotspot, endHotspotVia = e.hotspotVia, endHotspotBand = e.hotspotBand,
         endBt = e.bt, endLoc = e.loc, endVpn = e.vpn, endVpnOffApp = e.vpnOffApp, endAirplane = e.airplane, endPowerSave = e.powerSave,
         endDataSim = e.dataSim, endTiles = e.tiles, endStopApps = e.stopApps, endAppMethods = e.appMethods,
-        endLaunchApps = e.launchApps, endUnload = e.unload, endUnloadAll = e.unloadAll, endSteps = e.steps,
+        endLaunchApps = e.launchApps, endBgApps = e.bgApps, endUnload = e.unload, endUnloadAll = e.unloadAll, endSteps = e.steps,
         endSys = e.sys, endNote = e.note, endHttp = e.http, endShell = e.shell,
     )
 
@@ -441,8 +444,8 @@ data class AppRule(
         get() = packages.isNotEmpty() || bluetoothOff || locationOff ||
             wifi != null || hotspot != null || netMode != null || mobileData != null ||
             tiles.isNotEmpty() || vpn != null || airplane != null || powerSave != null || dataSim != null || simPower != null ||
-            launchApps.isNotEmpty() || unload || reconnect || join != null || ice != null || sys.isNotEmpty() || note != null || http != null || shell != null ||
-            (restores && (endStopApps.isNotEmpty() || endLaunchApps.isNotEmpty() || endUnload || endSets ||
+            launchApps.isNotEmpty() || bgApps.isNotEmpty() || unload || reconnect || join != null || ice != null || sys.isNotEmpty() || note != null || http != null || shell != null ||
+            (restores && (endStopApps.isNotEmpty() || endLaunchApps.isNotEmpty() || endBgApps.isNotEmpty() || endUnload || endSets ||
                 endNote != null || endHttp != null || endShell != null))
 
     /**
@@ -501,6 +504,7 @@ data class AppRule(
             "SHELL" to shell?.let { "команда" },
             "UNLOAD" to (if (unloadAll) "выгрузить всё" else "выгрузить фон").takeIf { unload },
             "LAUNCH" to launchApps.takeIf { it.isNotEmpty() }?.let { "открыть: " + AppPickerActivity.labels(it).joinToString(", ") },
+            "LAUNCH_BG" to bgApps.takeIf { it.isNotEmpty() }?.let { "в фоне: " + AppPickerActivity.labels(it).joinToString(", ") },
         ))
 
     /**
@@ -551,6 +555,7 @@ data class AppRule(
                 },
                 "UNLOAD" to (if (endUnloadAll) "выгрузить всё" else "выгрузить фон").takeIf { endUnload },
                 "LAUNCH" to endLaunchApps.takeIf { it.isNotEmpty() }?.let { "открыть: " + AppPickerActivity.labels(it).joinToString(", ") },
+                "LAUNCH_BG" to endBgApps.takeIf { it.isNotEmpty() }?.let { "в фоне: " + AppPickerActivity.labels(it).joinToString(", ") },
                 "NOTE" to endNote?.let { "уведомление «$it»" },
                 "HTTP" to endHttp?.let { "HTTP-запрос" },
                 "SHELL" to endShell?.let { "команда" },
@@ -747,6 +752,7 @@ data class AppRule(
         .put("simP", simPower?.encode() ?: JSONObject.NULL)
         .put("wait", waitLocked).put("waitApps", waitAppsOnly).put("wake", wakeWifi)
         .put("launch", JSONArray(launchApps)).put("eStop", JSONArray(endStopApps)).put("eLaunch", JSONArray(endLaunchApps))
+        .put("bg", JSONArray(bgApps)).put("eBg", JSONArray(endBgApps))
         .put("unl", unload).put("eUnl", endUnload).put("unlAll", unloadAll).put("eUnlAll", endUnloadAll)
         .put("lockWin", lockWindow)
         .put("steps", JSONArray(steps)).put("eSteps", JSONArray(endSteps))
@@ -862,6 +868,7 @@ data class AppRule(
                 r.copy(waitLocked = if (o.has("wait")) o.getBoolean("wait") else r.trigger == Trigger.TIME,
                     waitAppsOnly = o.optBoolean("waitApps", false), wakeWifi = o.optBoolean("wake", false),
                     launchApps = o.strings("launch"), endStopApps = o.strings("eStop"), endLaunchApps = o.strings("eLaunch"),
+                    bgApps = o.strings("bg"), endBgApps = o.strings("eBg"),
                     unload = o.optBoolean("unl", false), endUnload = o.optBoolean("eUnl", false),
                     unloadAll = o.optBoolean("unlAll", false), endUnloadAll = o.optBoolean("eUnlAll", false),
                     lockWindow = o.optBoolean("lockWin", false),

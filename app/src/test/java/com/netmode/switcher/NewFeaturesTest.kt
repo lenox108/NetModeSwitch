@@ -98,6 +98,13 @@ class NewFeaturesTest {
         assertEquals(listOf(step, "WIFI"), Steps.toSave(listOf(step, "WIFI"), Steps.START_ORDER))
     }
 
+    @Test fun backgroundLaunchRunsRightAfterTheOpenedAppsInTheFixedOrder() {
+        // Open on screen, then start in the background: the fixed order keeps no steps for it.
+        assertTrue(Steps.toSave(listOf("UNLOAD", "LAUNCH", "LAUNCH_BG", "NOTE"), Steps.START_ORDER).isEmpty())
+        assertTrue(Steps.toSave(listOf("APPS", "LAUNCH", "LAUNCH_BG"), Steps.END_ORDER).isEmpty())
+        assertEquals(listOf("LAUNCH_BG", "LAUNCH"), Steps.toSave(listOf("LAUNCH_BG", "LAUNCH"), Steps.START_ORDER))
+    }
+
     @Test fun blockedMacsAreCleanedBeforeReachingTheShell() {
         assertEquals("aa:bb:cc:dd:ee:01,aa:bb:cc:dd:ee:02",
             HotspotConfig.blockedArg(listOf("AA:BB:CC:DD:EE:01", "aa:bb:cc:dd:ee:02", "aa:bb:cc:dd:ee:01", "x; rm -rf /")))

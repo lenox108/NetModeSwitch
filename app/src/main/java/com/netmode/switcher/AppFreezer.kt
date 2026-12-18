@@ -361,11 +361,12 @@ object AppFreezer {
                     if (rule.reconnect) reconnect(why)
                     rule.join?.let { WifiJoin.run(it, why) }
                     Freezer.ruleStart(rule, why)
-                    if (rule.unload) unloadBackground(why, keep = rule.launchApps, all = rule.unloadAll)
+                    if (rule.unload) unloadBackground(why, keep = rule.launchApps + rule.bgApps, all = rule.unloadAll)
                     launchApps(rule.launchApps, why)
+                    bgLaunch(rule.bgApps, why)
                     noteFailures(OneShots.run(rule.note, rule.http, rule.shell, why))
                 } else if (rule.unload) {
-                    unloadBackground(why, keep = rule.launchApps, all = rule.unloadAll)
+                    unloadBackground(why, keep = rule.launchApps + rule.bgApps, all = rule.unloadAll)
                 }
                 freezeApps(rule, why)
             } finally {
@@ -821,8 +822,9 @@ object AppFreezer {
         if (rule != null && rule.enabled) {
             freezeApps(rule, why, keys = rule.endStopApps.filter { heir(it) == null }, methodOf = rule::endMethodOf,
                 owner = endOwner(rule.id), message = App.ctx.getString(R.string.suspend_message, ""))
-            if (rule.endUnload) unloadBackground(why, keep = rule.endLaunchApps, all = rule.endUnloadAll)
+            if (rule.endUnload) unloadBackground(why, keep = rule.endLaunchApps + rule.endBgApps, all = rule.endUnloadAll)
             launchApps(rule.endLaunchApps, why)
+            bgLaunch(rule.endBgApps, why)
             OneShots.run(rule.endNote, rule.endHttp, rule.endShell, why)
         }
         AlarmScheduler.rearm()
@@ -1032,6 +1034,19 @@ done
             }
     }
 
+    /** Starts apps without a window, see [BackgroundLaunch]. */
+    private fun bgLaunch(keys: List<String>, why: String) {
+        if (keys.isEmpty()) return
+        val started = BackgroundLaunch.start(App.ctx, keys)
+        if (started.isNotEmpty()) Prefs.log("($why): запущено в фоне — " + AppPickerActivity.labels(started).joinToString(", "))
+        val missed = keys - started.toSet()
+        if (missed.isNotEmpty()) {
+            val line = "в фоне не запустить — " + AppPickerActivity.labels(missed).joinToString(", ")
+            Prefs.log("($why): $line")
+            runFailures?.add(line)
+        }
+    }
+
     /**
      * pm unstop: the app leaves the "stopped" state a force-stop put it in, so push messages
      * and system events are delivered again. It is not launched and nothing appears on screen.
@@ -1219,8 +1234,9 @@ done
                 if (spec.mode == EndMode.CUSTOM) applyEnd(r, why, record = true)
                 freezeApps(r, why, keys = r.endStopApps.filter { heir(it) == null }, methodOf = r::endMethodOf,
                     owner = endOwner(rule.id), message = App.ctx.getString(R.string.suspend_message, ""))
-                if (r.endUnload) unloadBackground(why, keep = r.endLaunchApps, all = r.endUnloadAll)
+                if (r.endUnload) unloadBackground(why, keep = r.endLaunchApps + r.endBgApps, all = r.endUnloadAll)
                 launchApps(r.endLaunchApps, why)
+                bgLaunch(r.endBgApps, why)
                 OneShots.run(r.endNote, r.endHttp, r.endShell, why)
             }
         }
@@ -1364,10 +1380,11 @@ done
         when (step) {
             "APPS" -> freezeApps(rule, why)
             "LAUNCH" -> launchApps(rule.launchApps, why)
+            "LAUNCH_BG" -> bgLaunch(rule.bgApps, why)
             "NOTE" -> OneShots.run(rule.note, null, null, why)
             "HTTP" -> noteFailures(OneShots.run(null, rule.http, null, why))
             "SHELL" -> noteFailures(OneShots.run(null, null, rule.shell, why))
-            "UNLOAD" -> if (rule.unload) unloadBackground(why, keep = rule.launchApps, all = rule.unloadAll)
+            "UNLOAD" -> if (rule.unload) unloadBackground(why, keep = rule.launchApps + rule.bgApps, all = rule.unloadAll)
             "RECONNECT" -> if (rule.reconnect) reconnect(why)
             "JOIN" -> rule.join?.let { WifiJoin.run(it, why) }
             "ICE" -> Freezer.ruleStart(rule, why)
@@ -1381,10 +1398,11 @@ done
             "APPS" -> freezeApps(rule, why, keys = rule.endStopApps.filter { heir(it) == null }, methodOf = rule::endMethodOf,
                 owner = endOwner(rule.id), message = App.ctx.getString(R.string.suspend_message, ""))
             "LAUNCH" -> launchApps(rule.endLaunchApps, why)
+            "LAUNCH_BG" -> bgLaunch(rule.endBgApps, why)
             "NOTE" -> OneShots.run(rule.endNote, null, null, why)
             "HTTP" -> OneShots.run(null, rule.endHttp, null, why)
             "SHELL" -> OneShots.run(null, null, rule.endShell, why)
-            "UNLOAD" -> if (rule.endUnload) unloadBackground(why, keep = rule.endLaunchApps, all = rule.endUnloadAll)
+            "UNLOAD" -> if (rule.endUnload) unloadBackground(why, keep = rule.endLaunchApps + rule.endBgApps, all = rule.endUnloadAll)
             // States to set exist only in a custom end; "as it was" has put them back already.
             else -> if (rule.endCustom) {
                 val keys = keysOf(step, rule.endTiles.keys)
@@ -1521,8 +1539,9 @@ done
             // Unloading is as much in the way of someone using the phone as stopping apps: it
             // waits with them. Before the launches, or it would take the apps just opened.
             val unloadNow = rule.unload && !(defer && rule.packages.isNotEmpty())
-            if (unloadNow) unloadBackground(why, keep = rule.launchApps, all = rule.unloadAll)
+            if (unloadNow) unloadBackground(why, keep = rule.launchApps + rule.bgApps, all = rule.unloadAll)
             launchApps(rule.launchApps, why)
+            bgLaunch(rule.bgApps, why)
             noteFailures(OneShots.run(rule.note, rule.http, rule.shell, why))
             if (defer && rule.packages.isNotEmpty()) {
                 Prefs.pendingStarts = Prefs.pendingStarts + (rule.id to PENDING_APPS)
